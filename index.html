@@ -62,7 +62,17 @@ tr:last-child td{border-bottom:0}
 .note{font-size:13px;color:var(--mute);margin-top:16px;line-height:1.5}
 .note a{color:var(--sky)}
 .err{background:#fde8e1;color:#8a2c0d;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px;display:none}
-@media (max-width:380px){.big{font-size:28px}td{font-size:17px}}
+.appr{border-left:4px solid var(--acc)}
+.apline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.big.ap{font-size:46px}
+.warn{color:var(--acc);font-weight:600}
+.gl{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.gl .f{flex:1 1 180px}.gl .f.n{flex:0 1 130px}
+.gl label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.gl select,.gl input{width:100%}
+input[type=number]{font:600 16px Barlow,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
+.ver{opacity:.7}
+@media (max-width:380px){.big{font-size:28px}.big.ap{font-size:38px}td{font-size:17px}}
 </style>
 </head>
 <body>
@@ -93,6 +103,16 @@ tr:last-child td{border-bottom:0}
   </div>
 
   <div class="grid">
+    <div class="card wide appr"><h2>Minimum approach speed</h2>
+      <div class="apline"><div class="big ap" id="ap">–</div><div class="sub" id="apkmh"></div></div>
+      <div class="sub" id="apcalc"></div>
+      <div class="sub warn" id="apgust"></div>
+      <div class="gl">
+        <div class="f"><label for="glider">Glider</label><select id="glider"></select></div>
+        <div class="f n"><label for="vs">Stall speed (kt)</label><input id="vs" type="number" inputmode="decimal" min="20" max="80" step="1"></div>
+      </div>
+      <div class="sub">The stall speed is the published figure for the type. Use your flight manual's figure for your weight, and remember it rises two-up or with water. Your club's figures take priority.</div>
+    </div>
     <div class="card"><h2>Surface wind</h2><div class="big" id="sw">–</div><div class="sub" id="swg"></div></div>
     <div class="card"><h2>Temperature</h2><div class="big" id="temp">–</div><div class="sub" id="dew"></div></div>
     <div class="card"><h2>Cloud cover</h2><div class="big" id="cc">–</div><div class="sub" id="ccs"></div></div>
@@ -104,7 +124,7 @@ tr:last-child td{border-bottom:0}
     <div class="card"><h2>Runways</h2><div class="rw" id="rw">–</div></div>
   </div>
 
-  <p class="note">Forecast from <a href="https://open-meteo.com/">Open-Meteo</a> (Met Office UKV model in the UK). The current surface wind updates every 15 minutes, and this page refetches every 10. Imagery © Esri. Runways come from OpenStreetMap. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated from the surface gust factor. Use this for planning only. Your own observation and the club's briefing come first.</p>
+  <p class="note">Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10. Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more. Imagery © Esri. Runways come from OpenStreetMap. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height. Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.1</span></p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -146,6 +166,14 @@ const FIELDS=[
 ];
 const LEVELS=[1000,975,950,925,900,850,800];
 const ALOFT_FT=[1000,2000,5000];
+// Forecast models in priority order: Met Office first, Open-Meteo best match fills gaps
+const MODELS=['ukmo_seamless','best_match'];
+// Published stall speeds (kt) for common UK club types; null = enter your own
+const GLIDERS=[
+ ["ASK 21",35],["ASK 13",31],["ASK 23",32],["Ka 8",30],["SZD-51 Junior",32],["SZD-50 Puchacz",32],
+ ["Astir CS",32],["Discus",36],["LS4",37],["ASW 20",35],["DG-1000 (20 m)",37],["Other (enter stall speed)",null]
+];
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r=Math.round, d2r=Math.PI/180;
@@ -153,6 +181,13 @@ const pad3=n=>String((r(n)%360+360)%360||360).padStart(3,'0');
 const angDiff=(a,b)=>((a-b+540)%360)-180;
 
 $('field').innerHTML=FIELDS.map((f,i)=>`<option value="${i}">${esc(f[0])}</option>`).join('');
+$('glider').innerHTML=GLIDERS.map((g,i)=>`<option value="${i}">${esc(g[0])}${g[1]?` (${g[1]} kt)`:''}</option>`).join('');
+{
+  let gi=parseInt(store.get('gb.glider'),10); if(!(gi>=0&&gi<GLIDERS.length)) gi=0;
+  const savedVs=parseFloat(store.get('gb.vs'));
+  $('glider').value=String(gi);
+  $('vs').value=GLIDERS[gi][1]!=null?GLIDERS[gi][1]:(savedVs>0?savedVs:'');
+}
 
 let state={wx:null,rwys:[],positions:[],fetchedAt:0,fieldIdx:0};
 const rwyCache={};
@@ -187,7 +222,7 @@ async function loadRunways(f){
       out.push({pts,ends,surface:(w.tags&&w.tags.surface)||''});
     }
     rwyCache[key]=out; return out;
-  }catch(e){ rwyCache[key]=[]; return []; }
+  }catch(e){ return []; } // not cached, so the next visit to this field retries
 }
 function bearing(a,b){
   const y=Math.sin((b.lng-a.lng)*d2r)*Math.cos(b.lat*d2r);
@@ -217,10 +252,34 @@ async function loadWx(f){
     'cloud_cover','cloud_cover_low','cloud_cover_mid','precipitation_probability',...lv];
   const p=new URLSearchParams({latitude:f[1],longitude:f[2],
     current:'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,cloud_cover_low',
-    hourly:hourly.join(','),daily:'sunrise,sunset',wind_speed_unit:'kn',timezone:'Europe/London',forecast_days:'2'});
+    hourly:hourly.join(','),daily:'sunrise,sunset',wind_speed_unit:'kn',timezone:'Europe/London',forecast_days:'2',
+    models:MODELS.join(',')});
   const res=await fetch('https://api.open-meteo.com/v1/forecast?'+p);
-  if(!res.ok) throw new Error('Forecast service returned '+res.status);
-  return res.json();
+  const j=await res.json().catch(()=>null);
+  if(!res.ok||!j) throw new Error((j&&j.reason)||('forecast service returned '+res.status));
+  for(const b of ['current','hourly','daily']) if(j[b]) j[b]=mergeModels(j[b]);
+  if(!j.current||!j.hourly||!j.daily) throw new Error('forecast was incomplete');
+  return j;
+}
+// With several models Open-Meteo suffixes each variable (e.g. wind_speed_10m_ukmo_seamless).
+// Collapse them back to plain names, taking the first model in MODELS that has a value.
+function mergeModels(block){
+  const out={}, groups={};
+  for(const k of Object.keys(block)){
+    const m=MODELS.find(mm=>k.endsWith('_'+mm));
+    if(!m){ out[k]=block[k]; continue; }
+    const base=k.slice(0,-(m.length+1));
+    (groups[base]=groups[base]||{})[m]=block[k];
+  }
+  for(const base of Object.keys(groups)){
+    const g=groups[base], vals=MODELS.map(m=>g[m]).filter(v=>v!==undefined);
+    if(Array.isArray(vals[0])){
+      out[base]=vals[0].map((_,i)=>{for(const v of vals){if(v&&v[i]!=null)return v[i];}return null;});
+    } else {
+      out[base]=vals.find(v=>v!=null); if(out[base]===undefined) out[base]=null;
+    }
+  }
+  return out;
 }
 
 function buildPositions(){
@@ -254,8 +313,8 @@ function windAt(i,ftAGL){
     if(g!=null && g-elev>190) add(g-elev,H[`wind_speed_${p}hPa`]?.[i],H[`wind_direction_${p}hPa`]?.[i]);
   }
   pts.sort((a,b)=>a.h-b.h);
-  if(!pts.length) return null;
   const t=ftAGL*0.3048;
+  if(!pts.length || t>pts[pts.length-1].h+300) return null; // no data near this height: show a dash, don't guess
   let u,v;
   if(t<=pts[0].h){u=pts[0].u;v=pts[0].v;}
   else if(t>=pts[pts.length-1].h){const q=pts[pts.length-1];u=q.u;v=q.v;}
@@ -271,6 +330,22 @@ function cloudCat(pct){
   if(o<=7) return ['Broken',o+' oktas'];
   return ['Overcast','8 oktas'];
 }
+// Minimum approach speed = 1.5 × stall speed + half the wind speed, rounded up to the next knot
+function renderApproach(src){
+  const vs=parseFloat($('vs').value);
+  if(!(vs>=15&&vs<=90)){
+    $('ap').textContent='–'; $('apkmh').textContent='';
+    $('apcalc').textContent='Choose a glider or enter its stall speed in knots.'; $('apgust').textContent='';
+    return;
+  }
+  const w=r(src.ws), a=Math.ceil(1.5*vs+w/2-1e-9);
+  const f1=x=>Number.isInteger(x)?String(x):x.toFixed(1);
+  $('ap').innerHTML=`${a}<small>kt</small>`;
+  $('apkmh').textContent=`${r(a*1.852)} km/h · ${r(a*1.151)} mph`;
+  $('apcalc').textContent=`1.5 × ${f1(vs)} kt stall = ${f1(1.5*vs)}, + half the ${w} kt wind = ${f1(w/2)}`;
+  const spread=r(src.wg)-w;
+  $('apgust').textContent=spread>=10?`Gusting ${r(src.wg)} kt (${spread} kt over the mean). Add extra for the gusts and turbulence.`:'';
+}
 const arrowSvg=dir=>`<svg class="arr" viewBox="-10 -10 20 20"><path transform="rotate(${r(dir+180)})" d="M0,-9 L5,-2 L1.5,-3 L1.5,9 L-1.5,9 L-1.5,-3 L-5,-2Z" fill="currentColor"/></svg>`;
 
 function render(){
@@ -278,8 +353,11 @@ function render(){
   const p=state.positions[+$('slide').value]; if(!p) return;
   const H=wx.hourly, C=wx.current;
   let i=H.time.indexOf(p.key); if(i<0) i=0;
-  const src=p.now?{T:C.temperature_2m,Td:C.dew_point_2m,ws:C.wind_speed_10m,wd:C.wind_direction_10m,wg:C.wind_gusts_10m,cc:C.cloud_cover,cl:C.cloud_cover_low}
-                 :{T:H.temperature_2m[i],Td:H.dew_point_2m[i],ws:H.wind_speed_10m[i],wd:H.wind_direction_10m[i],wg:H.wind_gusts_10m[i],cc:H.cloud_cover[i],cl:H.cloud_cover_low[i]};
+  // "Now" uses the 15-minute current values; anything missing there falls back to this hour's forecast
+  const hv=k=>H[k]?H[k][i]:null, cv=k=>(p.now&&C[k]!=null)?C[k]:hv(k);
+  const src={T:cv('temperature_2m'),Td:cv('dew_point_2m'),ws:cv('wind_speed_10m'),wd:cv('wind_direction_10m'),
+             wg:cv('wind_gusts_10m'),cc:cv('cloud_cover'),cl:cv('cloud_cover_low')};
+  if(src.ws==null) src.ws=0; if(src.wd==null) src.wd=0; if(src.wg==null) src.wg=src.ws;
   const dayName=state.tomorrow?'Tomorrow':'Today';
   $('when').innerHTML=esc(p.now?'Now':p.label)+`<small>${esc(p.now?C.time.slice(11,16):dayName)}</small>`;
   $('dayl').textContent=dayName+' · '+state.wx.daily.time[state.di].split('-').reverse().join('/');
@@ -293,17 +371,26 @@ function render(){
   $('temp').innerHTML=`${r(src.T)}<small>°C</small>`;
   $('dew').textContent=`Dew point ${r(src.Td)}°C`+(H.precipitation_probability?.[i]!=null?` · Rain ${H.precipitation_probability[i]}%`:'');
 
-  const [cat,ok]=cloudCat(src.cl);
-  $('cc').textContent=cat;
-  $('ccs').textContent=`Low cloud ${ok} · total ${r(src.cc)}%`;
-  const base=Math.max(0,(src.T-src.Td)*400);
-  $('cb').innerHTML=`${(r(base/100)*100).toLocaleString('en-GB')}<small>ft</small>`;
+  if(src.cl!=null){
+    const [cat,ok]=cloudCat(src.cl);
+    $('cc').textContent=cat;
+    $('ccs').textContent=`Low cloud ${ok}`+(src.cc!=null?` · total ${r(src.cc)}%`:'');
+  } else if(src.cc!=null){
+    const [cat,ok]=cloudCat(src.cc);
+    $('cc').textContent=cat; $('ccs').textContent=`Total cloud ${ok}`;
+  } else { $('cc').textContent='–'; $('ccs').textContent='No cloud data'; }
+  if(src.T!=null&&src.Td!=null){
+    const base=Math.max(0,(src.T-src.Td)*400);
+    $('cb').innerHTML=`${(r(base/100)*100).toLocaleString('en-GB')}<small>ft</small>`;
+  } else $('cb').textContent='–';
+
+  renderApproach(src);
 
   // aloft
-  const gf=src.ws>3?Math.max(1,src.wg/src.ws):1.3;
+  const gInc=Math.max(0,src.wg-src.ws); // surface gust spread, added to the wind at each height
   $('aloft').innerHTML=ALOFT_FT.map(ft=>{
     const w=windAt(i,ft); if(!w) return `<tr><td>${ft.toLocaleString('en-GB')} ft</td><td>–</td><td>–</td><td>–</td></tr>`;
-    return `<tr><td>${ft.toLocaleString('en-GB')} ft</td><td>${pad3(w.dir)}°${arrowSvg(w.dir)}</td><td>${r(w.spd)} kt</td><td>~${r(w.spd*gf)} kt</td></tr>`;
+    return `<tr><td>${ft.toLocaleString('en-GB')} ft</td><td>${pad3(w.dir)}°${arrowSvg(w.dir)}</td><td>${r(w.spd)} kt</td><td>~${r(w.spd+gInc)} kt</td></tr>`;
   }).join('');
 
   // sunset
@@ -357,6 +444,17 @@ async function selectField(idx){
 }
 
 $('field').addEventListener('change',e=>selectField(+e.target.value));
+$('glider').addEventListener('change',e=>{
+  const g=GLIDERS[+e.target.value];
+  if(g[1]!=null) $('vs').value=g[1]; else { const sv=parseFloat(store.get('gb.vs')); $('vs').value=sv>0?sv:''; $('vs').focus(); }
+  store.set('gb.glider',e.target.value); render();
+});
+$('vs').addEventListener('input',()=>{
+  const v=parseFloat($('vs').value), g=GLIDERS[+$('glider').value];
+  if(g[1]!=null && v!==g[1]){ $('glider').value=String(GLIDERS.length-1); store.set('gb.glider',String(GLIDERS.length-1)); }
+  if(v>0) store.set('gb.vs',String(v));
+  render();
+});
 $('slide').addEventListener('input',render);
 $('refresh').addEventListener('click',refreshWx);
 setInterval(refreshWx,10*60*1000);
