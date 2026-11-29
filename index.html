@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glide Brief</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm cockpit instrument — a pre-flight brief you glance at on the launch point
+   IDEA: the airfield seen from above with a windsock-style arrow, like a briefing board
+   PICTURE: north-up satellite map with runway numbers and a translucent wind arrow
+   COLOUR and TYPE: sky blue ground, deep navy ink, sunset orange accent; Barlow Condensed figures
+   LAYOUT: picker, map, time slider, then readouts; single column on phone */
+:root{--bg:#eef4f9;--card:#fff;--ink:#0d2236;--mute:#5b7086;--line:#d6e2ec;--acc:#f26b1d;--ok:#1d8a4e;--sky:#2f7fc1}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1724;--card:#12233a;--ink:#e6eef6;--mute:#8ea4bb;--line:#22384f;--sky:#5aa6e6}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:12px 14px 40px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+h1{font:700 28px/1 'Barlow Condensed',sans-serif;margin:0;letter-spacing:.2px}
+h1 span{color:var(--acc)}
+select,button{font:600 16px Barlow,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
+select{flex:1 1 220px;max-width:100%}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.status{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;justify-content:space-between;margin:4px 2px 8px}
+.mapbox{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:1/1;max-height:70vh;width:100%;background:#24384a;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#map{position:absolute;inset:0}
+.north{position:absolute;top:10px;right:10px;z-index:500;background:rgba(10,20,32,.7);color:#fff;border-radius:50%;width:40px;height:40px;display:grid;place-items:center;font:700 15px 'Barlow Condensed';line-height:1;text-align:center;pointer-events:none}
+.windov{position:absolute;left:50%;top:50%;z-index:450;width:min(56%,300px);aspect-ratio:1/1;transform:translate(-50%,-50%);pointer-events:none}
+.windov svg{width:100%;height:100%;overflow:visible}
+.windtxt{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:500;background:rgba(10,20,32,.72);color:#fff;border-radius:999px;padding:6px 14px;font:600 18px 'Barlow Condensed';white-space:nowrap;pointer-events:none}
+.rwy{background:none;border:none}
+.rwy b{display:inline-block;transform:translate(-50%,-50%);background:rgba(10,20,32,.78);color:#fff;font:700 15px 'Barlow Condensed';padding:2px 6px;border-radius:5px;border:1.5px solid #fff;white-space:nowrap}
+.rwy b.best{background:var(--ok)}
+.slider{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}
+.slider .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.when{font:700 30px/1 'Barlow Condensed'}
+.when small{font-size:16px;color:var(--mute);font-weight:500;margin-left:6px}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:4px 0 0}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h2{font:600 14px Barlow;color:var(--mute);margin:0 0 4px}
+.big{font:700 34px/1.05 'Barlow Condensed';white-space:nowrap}
+.big small{font-size:18px;font-weight:500;color:var(--mute);margin-left:3px}
+.sub{font-size:14px;color:var(--mute);margin-top:4px}
+.wide{grid-column:1/-1}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font:600 13px Barlow;color:var(--mute)}
+th:first-child,td:first-child{text-align:left}
+td{font:600 19px 'Barlow Condensed'}
+tr:last-child td{border-bottom:0}
+.arr{display:inline-block;width:16px;height:16px;vertical-align:-2px;margin-left:4px}
+.rw{font-size:15px;line-height:1.5}
+.rw .ok{color:var(--ok);font-weight:600}
+.note{font-size:13px;color:var(--mute);margin-top:16px;line-height:1.5}
+.note a{color:var(--sky)}
+.err{background:#fde8e1;color:#8a2c0d;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px;display:none}
+@media (max-width:380px){.big{font-size:28px}td{font-size:17px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Glide <span>Brief</span></h1>
+    <select id="field" aria-label="Airfield"></select>
+  </header>
+  <div class="status"><span id="upd">Loading…</span><button id="refresh" type="button">Refresh</button></div>
+  <div class="err" id="err"></div>
+
+  <div class="mapbox">
+    <div id="map"></div>
+    <div class="north">N<br>▲</div>
+    <div class="windov"><svg viewBox="-100 -100 200 200" aria-hidden="true">
+      <circle r="92" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 6"/>
+      <g id="arrow" style="transition:transform .6s ease">
+        <path d="M0,-78 L26,-30 L9,-34 L9,78 L-9,78 L-9,-34 L-26,-30 Z" fill="rgba(242,107,29,.55)" stroke="rgba(255,255,255,.9)" stroke-width="2.5" stroke-linejoin="round"/>
+      </g>
+    </svg></div>
+    <div class="windtxt" id="windtxt">–</div>
+  </div>
+
+  <div class="slider">
+    <div class="row"><div class="when" id="when">–</div><div class="sub" id="dayl"></div></div>
+    <input type="range" id="slide" min="0" max="0" value="0" step="1" aria-label="Forecast hour">
+    <div class="ticks"><span id="t0"></span><span id="t1"></span></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h2>Surface wind</h2><div class="big" id="sw">–</div><div class="sub" id="swg"></div></div>
+    <div class="card"><h2>Temperature</h2><div class="big" id="temp">–</div><div class="sub" id="dew"></div></div>
+    <div class="card"><h2>Cloud cover</h2><div class="big" id="cc">–</div><div class="sub" id="ccs"></div></div>
+    <div class="card"><h2>Cloud base (est.)</h2><div class="big" id="cb">–</div><div class="sub">Above airfield</div></div>
+    <div class="card wide"><h2>Winds aloft (above airfield)</h2>
+      <table><thead><tr><th>Height</th><th>Direction</th><th>Wind</th><th>Gust est.</th></tr></thead><tbody id="aloft"></tbody></table>
+    </div>
+    <div class="card"><h2>Sunset</h2><div class="big" id="sun">–</div><div class="sub" id="sunr"></div></div>
+    <div class="card"><h2>Runways</h2><div class="rw" id="rw">–</div></div>
+  </div>
+
+  <p class="note">Forecast from <a href="https://open-meteo.com/">Open-Meteo</a> (Met Office UKV model in the UK). The current surface wind updates every 15 minutes, and this page refetches every 10. Imagery © Esri. Runways come from OpenStreetMap. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated from the surface gust factor. Use this for planning only. Your own observation and the club's briefing come first.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// Airfield list: name, lat, lon (approximate site centre; runways are looked up nearby)
+const FIELDS=[
+ ["Pocklington (Wolds GC)",53.9272,-0.7972],
+ ["Aboyne (Deeside GC)",57.0756,-2.8394],
+ ["Aston Down (Cotswold GC)",51.7083,-2.1306],
+ ["Bicester (Windrushers)",51.9167,-1.1319],
+ ["Bidford (Avon Soaring)",52.1347,-1.8508],
+ ["Booker (Booker GC)",51.6114,-0.8081],
+ ["Burn (Burn GC)",53.7458,-1.0844],
+ ["Camphill (Derbyshire & Lancs GC)",53.3050,-1.7303],
+ ["Challock (Kent GC)",51.2083,0.8292],
+ ["Chipping (Bowland Forest GC)",53.8833,-2.6167],
+ ["Dunstable (London GC)",51.8667,-0.5458],
+ ["Eaglescott (Devon & Somerset)",50.9286,-3.9889],
+ ["Gransden Lodge (Cambridge GC)",52.1781,-0.1153],
+ ["Husbands Bosworth (Soaring Centre)",52.4400,-1.0439],
+ ["Kirton in Lindsey (Trent Valley GC)",53.4628,-0.5783],
+ ["Lasham (Lasham GS)",51.1872,-1.0336],
+ ["Long Mynd (Midland GC)",52.5181,-2.8806],
+ ["Milfield (Borders GC)",55.5906,-2.0872],
+ ["North Hill (Devon & Somerset GC)",50.8517,-3.2794],
+ ["Nympsfield (Bristol & Glos GC)",51.7139,-2.2844],
+ ["Parham (Southdown GC)",50.9250,-0.4744],
+ ["Portmoak (Scottish GC)",56.1883,-3.3233],
+ ["Ringmer (East Sussex GC)",50.9100,0.1050],
+ ["Rufforth (York GC)",53.9483,-1.1853],
+ ["Saltby (Buckminster GC)",52.8292,-0.7092],
+ ["Seighford (Staffordshire GC)",52.8292,-2.2033],
+ ["Shenington (Shenington GC)",52.0828,-1.4733],
+ ["Sutton Bank (Yorkshire GC)",54.2283,-1.2100],
+ ["Talgarth (Black Mountains GC)",51.9797,-3.2067],
+ ["Tibenham (Norfolk GC)",52.4561,1.1536],
+ ["Wormingford (Essex & Suffolk GC)",51.9406,0.7900]
+];
+const LEVELS=[1000,975,950,925,900,850,800];
+const ALOFT_FT=[1000,2000,5000];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r=Math.round, d2r=Math.PI/180;
+const pad3=n=>String((r(n)%360+360)%360||360).padStart(3,'0');
+const angDiff=(a,b)=>((a-b+540)%360)-180;
+
+$('field').innerHTML=FIELDS.map((f,i)=>`<option value="${i}">${esc(f[0])}</option>`).join('');
+
+let state={wx:null,rwys:[],positions:[],fetchedAt:0,fieldIdx:0};
+const rwyCache={};
+
+// ---------- Map ----------
+const map=L.map('map',{zoomControl:true,attributionControl:true,zoomSnap:0.25});
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {maxZoom:19,attribution:'Imagery © Esri'}).addTo(map);
+const rwyLayer=L.layerGroup().addTo(map);
+
+async function loadRunways(f){
+  const key=f[1]+','+f[2];
+  if(rwyCache[key]) return rwyCache[key];
+  const q=`[out:json][timeout:20];way["aeroway"="runway"](around:2500,${f[1]},${f[2]});out geom;`;
+  try{
+    const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+    const j=await res.json();
+    const out=[];
+    for(const w of j.elements||[]){
+      if(!w.geometry||w.geometry.length<2) continue;
+      const pts=w.geometry.map(p=>L.latLng(p.lat,p.lon));
+      const a=pts[0], b=pts[pts.length-1];
+      const brg=bearing(a,b);
+      let des=(w.tags&&w.tags.ref||'').split('/').map(s=>s.trim()).filter(Boolean);
+      if(des.length!==2){const n=r(brg/10)||36; const m=((n+17)%36)+1; des=[String(n).padStart(2,'0'),String(m).padStart(2,'0')];}
+      // designator d is the threshold you take off from heading d×10
+      const ends=des.map(dz=>{
+        const hdg=(parseInt(dz,10)||0)*10;
+        const fromA=Math.abs(angDiff(brg,hdg))<90;
+        return {des:dz,hdg,at:fromA?a:b,away:fromA?b:a};
+      });
+      out.push({pts,ends,surface:(w.tags&&w.tags.surface)||''});
+    }
+    rwyCache[key]=out; return out;
+  }catch(e){ rwyCache[key]=[]; return []; }
+}
+function bearing(a,b){
+  const y=Math.sin((b.lng-a.lng)*d2r)*Math.cos(b.lat*d2r);
+  const x=Math.cos(a.lat*d2r)*Math.sin(b.lat*d2r)-Math.sin(a.lat*d2r)*Math.cos(b.lat*d2r)*Math.cos((b.lng-a.lng)*d2r);
+  return (Math.atan2(y,x)/d2r+360)%360;
+}
+function drawRunways(bestDes){
+  rwyLayer.clearLayers();
+  for(const rw of state.rwys){
+    L.polyline(rw.pts,{color:'#fff',weight:3,opacity:.55,dashArray:'8 6',interactive:false}).addTo(rwyLayer);
+    for(const e of rw.ends){
+      // put the label just beyond the threshold, outside the runway
+      const z=18, pa=map.project(e.at,z), pb=map.project(e.away,z);
+      const v=pa.subtract(pb), len=Math.hypot(v.x,v.y)||1;
+      const pos=map.unproject(pa.add(L.point(v.x/len*70,v.y/len*70)),z);
+      L.marker(pos,{interactive:false,icon:L.divIcon({className:'rwy',iconSize:[0,0],
+        html:`<b class="${e.des===bestDes?'best':''}">${esc(e.des)}</b>`})}).addTo(rwyLayer);
+    }
+  }
+}
+
+// ---------- Weather ----------
+async function loadWx(f){
+  const lv=LEVELS.flatMap(p=>[`wind_speed_${p}hPa`,`wind_direction_${p}hPa`,`geopotential_height_${p}hPa`]);
+  const hourly=['temperature_2m','dew_point_2m','wind_speed_10m','wind_direction_10m','wind_gusts_10m',
+    'wind_speed_80m','wind_direction_80m','wind_speed_120m','wind_direction_120m','wind_speed_180m','wind_direction_180m',
+    'cloud_cover','cloud_cover_low','cloud_cover_mid','precipitation_probability',...lv];
+  const p=new URLSearchParams({latitude:f[1],longitude:f[2],
+    current:'temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,cloud_cover_low',
+    hourly:hourly.join(','),daily:'sunrise,sunset',wind_speed_unit:'kn',timezone:'Europe/London',forecast_days:'2'});
+  const res=await fetch('https://api.open-meteo.com/v1/forecast?'+p);
+  if(!res.ok) throw new Error('Forecast service returned '+res.status);
+  return res.json();
+}
+
+function buildPositions(){
+  const wx=state.wx, now=wx.current.time; // "YYYY-MM-DDTHH:MM" local
+  const today=now.slice(0,10);
+  let di=wx.daily.time.indexOf(today); if(di<0) di=0;
+  let tomorrow=false;
+  if(now>wx.daily.sunset[di] && di+1<wx.daily.time.length){di++;tomorrow=true;}
+  const day=wx.daily.time[di], sunset=wx.daily.sunset[di];
+  const sunH=parseInt(sunset.slice(11,13),10);
+  const pos=[];
+  if(!tomorrow) pos.push({now:true,label:'Now',key:now.slice(0,13)+':00'});
+  for(let h=9;h<=sunH;h++){
+    const key=`${day}T${String(h).padStart(2,'0')}:00`;
+    if(!tomorrow && key<=now.slice(0,13)+':00') continue;
+    pos.push({now:false,label:`${String(h).padStart(2,'0')}:00`,key});
+  }
+  state.positions=pos; state.di=di; state.tomorrow=tomorrow;
+  const s=$('slide'); const prev=+s.value;
+  s.max=Math.max(0,pos.length-1); s.value=Math.min(prev,s.max); s.disabled=pos.length<2;
+  $('t0').textContent=pos[0]?pos[0].label:''; $('t1').textContent=pos.length?pos[pos.length-1].label:'';
+}
+
+function windAt(i,ftAGL){
+  const H=state.wx.hourly, elev=state.wx.elevation||0, pts=[];
+  const add=(h,s,dd)=>{ if(s!=null&&dd!=null&&h>0) pts.push({h,u:-s*Math.sin(dd*d2r),v:-s*Math.cos(dd*d2r)}); };
+  add(10,H.wind_speed_10m[i],H.wind_direction_10m[i]);
+  for(const m of [80,120,180]) add(m,H[`wind_speed_${m}m`]?.[i],H[`wind_direction_${m}m`]?.[i]);
+  for(const p of LEVELS){
+    const g=H[`geopotential_height_${p}hPa`]?.[i];
+    if(g!=null && g-elev>190) add(g-elev,H[`wind_speed_${p}hPa`]?.[i],H[`wind_direction_${p}hPa`]?.[i]);
+  }
+  pts.sort((a,b)=>a.h-b.h);
+  if(!pts.length) return null;
+  const t=ftAGL*0.3048;
+  let u,v;
+  if(t<=pts[0].h){u=pts[0].u;v=pts[0].v;}
+  else if(t>=pts[pts.length-1].h){const q=pts[pts.length-1];u=q.u;v=q.v;}
+  else{for(let k=1;k<pts.length;k++){if(pts[k].h>=t){const a=pts[k-1],b=pts[k],f=(t-a.h)/(b.h-a.h);u=a.u+(b.u-a.u)*f;v=a.v+(b.v-a.v)*f;break;}}}
+  return {spd:Math.hypot(u,v),dir:(Math.atan2(-u,-v)/d2r+360)%360};
+}
+
+function cloudCat(pct){
+  const o=r(pct/12.5);
+  if(o===0) return ['Clear','0 oktas'];
+  if(o<=2) return ['Few',o+' oktas'];
+  if(o<=4) return ['Scattered',o+' oktas'];
+  if(o<=7) return ['Broken',o+' oktas'];
+  return ['Overcast','8 oktas'];
+}
+const arrowSvg=dir=>`<svg class="arr" viewBox="-10 -10 20 20"><path transform="rotate(${r(dir+180)})" d="M0,-9 L5,-2 L1.5,-3 L1.5,9 L-1.5,9 L-1.5,-3 L-5,-2Z" fill="currentColor"/></svg>`;
+
+function render(){
+  const wx=state.wx; if(!wx) return;
+  const p=state.positions[+$('slide').value]; if(!p) return;
+  const H=wx.hourly, C=wx.current;
+  let i=H.time.indexOf(p.key); if(i<0) i=0;
+  const src=p.now?{T:C.temperature_2m,Td:C.dew_point_2m,ws:C.wind_speed_10m,wd:C.wind_direction_10m,wg:C.wind_gusts_10m,cc:C.cloud_cover,cl:C.cloud_cover_low}
+                 :{T:H.temperature_2m[i],Td:H.dew_point_2m[i],ws:H.wind_speed_10m[i],wd:H.wind_direction_10m[i],wg:H.wind_gusts_10m[i],cc:H.cloud_cover[i],cl:H.cloud_cover_low[i]};
+  const dayName=state.tomorrow?'Tomorrow':'Today';
+  $('when').innerHTML=esc(p.now?'Now':p.label)+`<small>${esc(p.now?C.time.slice(11,16):dayName)}</small>`;
+  $('dayl').textContent=dayName+' · '+state.wx.daily.time[state.di].split('-').reverse().join('/');
+
+  // surface wind + overlay
+  $('arrow').setAttribute('transform',`rotate(${r(src.wd+180)})`);
+  $('windtxt').textContent=`${pad3(src.wd)}° ${r(src.ws)} kt${src.wg>src.ws+3?' G'+r(src.wg):''}`;
+  $('sw').innerHTML=`${pad3(src.wd)}° ${r(src.ws)}<small>kt</small>`;
+  $('swg').textContent=`Gusts ${r(src.wg)} kt`;
+
+  $('temp').innerHTML=`${r(src.T)}<small>°C</small>`;
+  $('dew').textContent=`Dew point ${r(src.Td)}°C`+(H.precipitation_probability?.[i]!=null?` · Rain ${H.precipitation_probability[i]}%`:'');
+
+  const [cat,ok]=cloudCat(src.cl);
+  $('cc').textContent=cat;
+  $('ccs').textContent=`Low cloud ${ok} · total ${r(src.cc)}%`;
+  const base=Math.max(0,(src.T-src.Td)*400);
+  $('cb').innerHTML=`${(r(base/100)*100).toLocaleString('en-GB')}<small>ft</small>`;
+
+  // aloft
+  const gf=src.ws>3?Math.max(1,src.wg/src.ws):1.3;
+  $('aloft').innerHTML=ALOFT_FT.map(ft=>{
+    const w=windAt(i,ft); if(!w) return `<tr><td>${ft.toLocaleString('en-GB')} ft</td><td>–</td><td>–</td><td>–</td></tr>`;
+    return `<tr><td>${ft.toLocaleString('en-GB')} ft</td><td>${pad3(w.dir)}°${arrowSvg(w.dir)}</td><td>${r(w.spd)} kt</td><td>~${r(w.spd*gf)} kt</td></tr>`;
+  }).join('');
+
+  // sunset
+  const ss=wx.daily.sunset[state.di], sr=wx.daily.sunrise[state.di];
+  $('sun').textContent=ss.slice(11,16);
+  $('sunr').textContent=`${dayName} · sunrise ${sr.slice(11,16)}`;
+
+  // runway components
+  let best=null;
+  if(state.rwys.length){
+    const rows=state.rwys.flatMap(rw=>rw.ends).map(e=>{
+      const a=angDiff(src.wd,e.hdg)*d2r;
+      return {des:e.des,head:src.ws*Math.cos(a),cross:src.ws*Math.sin(a)};
+    }).sort((a,b)=>b.head-a.head);
+    best=rows[0];
+    $('rw').innerHTML=rows.filter(x=>x.head>-0.5).slice(0,3).map((x,k)=>
+      `<div class="${k===0?'ok':''}">${esc(x.des)}: head ${r(Math.max(0,x.head))} kt, cross ${r(Math.abs(x.cross))} kt ${x.cross>0.5?'from R':x.cross<-0.5?'from L':''}</div>`).join('')
+      ||'Wind is calm';
+  } else $('rw').textContent='No runway data mapped for this site';
+  drawRunways(best&&best.des);
+}
+
+async function refreshWx(){
+  const f=FIELDS[state.fieldIdx];
+  try{
+    const wx=await loadWx(f);
+    if(FIELDS[state.fieldIdx]!==f) return;
+    state.wx=wx; state.fetchedAt=Date.now();
+    $('err').style.display='none';
+    buildPositions(); render();
+    $('upd').textContent=`Updated ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · elevation ${r((wx.elevation||0)*3.281)} ft`;
+  }catch(e){
+    $('err').textContent='Could not load the forecast ('+e.message+'). It will retry automatically.';
+    $('err').style.display='block';
+  }
+}
+
+async function selectField(idx){
+  state.fieldIdx=idx; const f=FIELDS[idx];
+  state.rwys=[]; rwyLayer.clearLayers();
+  map.setView([f[1],f[2]],15);
+  $('upd').textContent='Loading…';
+  const [rwys]=await Promise.all([loadRunways(f),refreshWx()]);
+  if(FIELDS[state.fieldIdx]!==f) return;
+  state.rwys=rwys;
+  if(rwys.length){
+    const b=L.latLngBounds(rwys.flatMap(x=>x.pts));
+    map.fitBounds(b,{padding:[40,40],maxZoom:16});
+  }
+  render();
+}
+
+$('field').addEventListener('change',e=>selectField(+e.target.value));
+$('slide').addEventListener('input',render);
+$('refresh').addEventListener('click',refreshWx);
+setInterval(refreshWx,10*60*1000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && Date.now()-state.fetchedAt>5*60*1000) refreshWx(); });
+new ResizeObserver(()=>map.invalidateSize()).observe(document.querySelector('.mapbox'));
+map.on('zoomend',()=>render());
+
+selectField(0);
+}
+</script>
+</body>
+</html>
