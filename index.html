@@ -73,6 +73,12 @@ tr:last-child td{border-bottom:0}
 input[type=number]{font:600 16px Barlow,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
 .ver{opacity:.7}
 .big.rng{white-space:normal;font-size:26px;line-height:1.1}
+.ob{padding:10px 0;border-top:1px solid var(--line)}
+.ob:first-child{border-top:0;padding-top:2px}
+.obh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;font-size:15px}
+.obh span{color:var(--mute);font-size:13px;white-space:nowrap}
+.obc{font:700 24px/1.15 'Barlow Condensed',sans-serif;margin:2px 0}
+.raw{font-size:13px;color:var(--mute);overflow-wrap:anywhere;margin-top:3px}
 @media (max-width:380px){.big{font-size:28px}.big.ap{font-size:38px}td{font-size:17px}}
 </style>
 </head>
@@ -114,6 +120,10 @@ input[type=number]{font:600 16px Barlow,sans-serif;color:var(--ink);background:v
       </div>
       <div class="sub">The stall speed is the published figure for the type. Use your flight manual's figure for your weight, and remember it rises two-up or with water. Your club's figures take priority.</div>
     </div>
+    <div class="card wide"><h2>Observed nearby (METAR)</h2>
+      <div id="obs"><div class="sub">Loading observations…</div></div>
+      <div class="sub" id="obsupd"></div>
+    </div>
     <div class="card"><h2>Surface wind</h2><div class="big" id="sw">–</div><div class="sub" id="swg"></div></div>
     <div class="card"><h2>Temperature</h2><div class="big" id="temp">–</div><div class="sub" id="dew"></div></div>
     <div class="card"><h2>Cloud cover (forecast)</h2><div class="big" id="cc">–</div><div class="sub" id="ccs"></div></div>
@@ -125,7 +135,7 @@ input[type=number]{font:600 16px Barlow,sans-serif;color:var(--ink);background:v
     <div class="card"><h2>Runways</h2><div class="rw" id="rw">–</div></div>
   </div>
 
-  <p class="note">Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10. Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more. Imagery © Esri. Runways come from OpenStreetMap. Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths. When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height. Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.2</span></p>
+  <p class="note">Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10. Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more. Imagery © Esri. Runways come from OpenStreetMap. Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths. When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height. "Observed nearby" shows the latest METARs (real airport observations) from within 100 km. The glidebrief repo's METAR relay collects them from aviationweather.gov every 10 minutes. Their cloud heights are above each reporting airport, not your airfield. Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.3</span></p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -175,6 +185,8 @@ const GLIDERS=[
  ["Astir CS",32],["Discus",36],["LS4",37],["ASW 20",35],["DG-1000 (20 m)",37],["Other (enter stall speed)",null]
 ];
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+// Latest METARs, published by the repo's METAR relay (.github/workflows/metar.yml) to the "data" branch
+const OBS_URL='https://raw.githubusercontent.com/paulhessle-cyber/glidebrief/data/metar.json';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r=Math.round, d2r=Math.PI/180;
@@ -190,7 +202,7 @@ $('glider').innerHTML=GLIDERS.map((g,i)=>`<option value="${i}">${esc(g[0])}${g[1
   $('vs').value=GLIDERS[gi][1]!=null?GLIDERS[gi][1]:(savedVs>0?savedVs:'');
 }
 
-let state={wx:null,rwys:[],positions:[],fetchedAt:0,fieldIdx:0};
+let state={wx:null,rwys:[],positions:[],fetchedAt:0,fieldIdx:0,obs:null,obsErr:''};
 const rwyCache={};
 
 // ---------- Map ----------
@@ -428,6 +440,72 @@ function render(){
   drawRunways(best&&best.des);
 }
 
+// ---------- Observations (METAR) ----------
+const COVER={FEW:'Few',SCT:'Scattered',BKN:'Broken',OVC:'Overcast'};
+const tmp=s=>s[0]==='M'?-parseInt(s.slice(1),10):parseInt(s,10);
+// Decode the parts of a raw METAR a glider pilot needs: wind, cloud, temperature (main body only, not trends/remarks)
+function parseMetar(raw){
+  const o={layers:[],note:null,wd:null,ws:null,wg:null,T:null,Td:null};
+  const toks=String(raw).trim().split(/\s+/);
+  for(let k=0;k<toks.length;k++){
+    const s=toks[k]; let m;
+    if(/^(RMK|TEMPO|BECMG|NOSIG)$/.test(s)) break;
+    if((m=s.match(/^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/))){
+      const f=m[4]==='MPS'?1.944:1; o.wd=m[1]; o.ws=r(+m[2]*f); o.wg=m[3]?r(+m[3]*f):null; continue; }
+    if(s==='CAVOK'){ o.note='CAVOK: no cloud below 5,000 ft'; continue; }
+    if(s==='NSC'){ o.note='No significant cloud'; continue; }
+    if(s==='NCD'){ o.note='No cloud detected (automatic)'; continue; }
+    if(s==='SKC'||s==='CLR'){ o.note='Clear'; continue; }
+    if((m=s.match(/^(FEW|SCT|BKN|OVC)(\d{3}|\/{3})(CB|TCU|\/{3})?$/))){
+      o.layers.push({c:m[1],base:/\d/.test(m[2])?+m[2]*100:null,type:m[3]&&m[3]!=='///'?m[3]:''}); continue; }
+    if((m=s.match(/^VV(\d{3}|\/{3})$/))){ o.note='Sky obscured'+(/\d/.test(m[1])?`, vertical visibility ${+m[1]*100} ft`:''); continue; }
+    if((m=s.match(/^(M?\d{2})\/(M?\d{2})?$/))){ o.T=tmp(m[1]); o.Td=m[2]?tmp(m[2]):null; continue; }
+  }
+  return o;
+}
+const cloudText=o=>o.layers.length
+  ? o.layers.map(l=>COVER[l.c]+(l.base!=null?' '+l.base.toLocaleString('en-GB')+' ft':'')+(l.type?' '+l.type:'')).join(', ')
+  : (o.note||'Cloud not reported');
+function distKm(la1,lo1,la2,lo2){
+  const dl=(la2-la1)*d2r, dn=(lo2-lo1)*d2r;
+  const a=Math.sin(dl/2)**2+Math.cos(la1*d2r)*Math.cos(la2*d2r)*Math.sin(dn/2)**2;
+  return 12742*Math.asin(Math.min(1,Math.sqrt(a)));
+}
+const compass=b=>['N','NE','E','SE','S','SW','W','NW'][Math.round(b/45)%8];
+const hhmm=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
+const stName=s=>String(s.name||'').split(',')[0].replace(/\s+(Arpt|Airport|Aerodrome)$/i,'').trim()||String(s.id||'?');
+
+async function loadObs(){
+  try{
+    const res=await fetch(OBS_URL+'?t='+Math.floor(Date.now()/60000),{cache:'no-store'});
+    if(res.status===404){ state.obs=null; state.obsErr='No observations yet. They appear once the METAR relay has run.'; }
+    else if(!res.ok) throw new Error('status '+res.status);
+    else { state.obs=await res.json(); state.obsErr=''; }
+  }catch(e){ if(!state.obs) state.obsErr='Observations unavailable right now. Will retry.'; }
+  renderObs();
+}
+function renderObs(){
+  const box=$('obs'), up=$('obsupd'), f=FIELDS[state.fieldIdx], d=state.obs;
+  if(!d){ box.innerHTML=`<div class="sub">${esc(state.obsErr||'Loading observations…')}</div>`; up.textContent=''; return; }
+  const now=Date.now(), here={lat:f[1],lng:f[2]};
+  const list=(Array.isArray(d.obs)?d.obs:[]).map(s=>{
+    const lat=+s.lat, lon=+s.lon, t=+s.t;
+    return {s,km:distKm(f[1],f[2],lat,lon),dir:compass(bearing(here,{lat,lng:lon})),at:t>0?(t<1e12?t*1000:t):NaN};
+  }).filter(x=>isFinite(x.km)&&isFinite(x.at)&&now-x.at<3*3600e3&&typeof x.s.raw==='string').sort((a,b)=>a.km-b.km);
+  let pick=list.filter(x=>x.km<=100).slice(0,3);
+  if(!pick.length&&list.length) pick=[list[0]];
+  box.innerHTML=pick.length?pick.map(x=>{
+    const o=parseMetar(x.s.raw), mins=Math.max(0,r((now-x.at)/60000));
+    const wind=o.ws==null?'':o.ws===0?'Calm':`Wind ${o.wd==='VRB'?'variable':o.wd+'°'} ${o.ws} kt${o.wg?' G'+o.wg:''}`;
+    const temp=o.T==null?'':`${o.T}°C`+(o.Td!=null?`, dew point ${o.Td}°C`:'');
+    return `<div class="ob"><div class="obh"><b>${esc(stName(x.s))}</b><span>${r(x.km)} km ${x.dir} · ${hhmm(x.at)}, ${mins} min ago</span></div>`+
+      `<div class="obc">${esc(cloudText(o))}</div><div class="sub">${esc([wind,temp].filter(Boolean).join(' · '))}</div>`+
+      `<div class="raw">${esc(x.s.raw)}</div></div>`;
+  }).join(''):'<div class="sub">No reports from the last 3 hours near this airfield.</div>';
+  const fAt=Date.parse(d.fetched);
+  up.textContent=isFinite(fAt)?`Reports collected ${hhmm(fAt)}`+(now-fAt>45*60e3?'. The relay is running late.':''):'';
+}
+
 async function refreshWx(){
   const f=FIELDS[state.fieldIdx];
   try{
@@ -446,6 +524,7 @@ async function refreshWx(){
 async function selectField(idx){
   state.fieldIdx=idx; const f=FIELDS[idx];
   state.rwys=[]; rwyLayer.clearLayers();
+  renderObs(); // nearest reports for the new airfield
   map.setView([f[1],f[2]],15);
   $('upd').textContent='Loading…';
   const [rwys]=await Promise.all([loadRunways(f),refreshWx()]);
@@ -471,13 +550,15 @@ $('vs').addEventListener('input',()=>{
   render();
 });
 $('slide').addEventListener('input',render);
-$('refresh').addEventListener('click',refreshWx);
-setInterval(refreshWx,10*60*1000);
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden && Date.now()-state.fetchedAt>5*60*1000) refreshWx(); });
+const refreshAll=()=>{ refreshWx(); loadObs(); };
+$('refresh').addEventListener('click',refreshAll);
+setInterval(refreshAll,10*60*1000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && Date.now()-state.fetchedAt>5*60*1000) refreshAll(); });
 new ResizeObserver(()=>map.invalidateSize()).observe(document.querySelector('.mapbox'));
 map.on('zoomend',()=>render());
 
 selectField(0);
+loadObs();
 }
 </script>
 </body>
