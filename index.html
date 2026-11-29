@@ -72,6 +72,7 @@ tr:last-child td{border-bottom:0}
 .gl select,.gl input{width:100%}
 input[type=number]{font:600 16px Barlow,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
 .ver{opacity:.7}
+.big.rng{white-space:normal;font-size:26px;line-height:1.1}
 @media (max-width:380px){.big{font-size:28px}.big.ap{font-size:38px}td{font-size:17px}}
 </style>
 </head>
@@ -115,7 +116,7 @@ input[type=number]{font:600 16px Barlow,sans-serif;color:var(--ink);background:v
     </div>
     <div class="card"><h2>Surface wind</h2><div class="big" id="sw">–</div><div class="sub" id="swg"></div></div>
     <div class="card"><h2>Temperature</h2><div class="big" id="temp">–</div><div class="sub" id="dew"></div></div>
-    <div class="card"><h2>Cloud cover</h2><div class="big" id="cc">–</div><div class="sub" id="ccs"></div></div>
+    <div class="card"><h2>Cloud cover (forecast)</h2><div class="big" id="cc">–</div><div class="sub" id="ccs"></div></div>
     <div class="card"><h2>Cloud base (est.)</h2><div class="big" id="cb">–</div><div class="sub">Above airfield</div></div>
     <div class="card wide"><h2>Winds aloft (above airfield)</h2>
       <table><thead><tr><th>Height</th><th>Direction</th><th>Wind</th><th>Gust est.</th></tr></thead><tbody id="aloft"></tbody></table>
@@ -124,7 +125,7 @@ input[type=number]{font:600 16px Barlow,sans-serif;color:var(--ink);background:v
     <div class="card"><h2>Runways</h2><div class="rw" id="rw">–</div></div>
   </div>
 
-  <p class="note">Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10. Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more. Imagery © Esri. Runways come from OpenStreetMap. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height. Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.1</span></p>
+  <p class="note">Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10. Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more. Imagery © Esri. Runways come from OpenStreetMap. Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths. When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height. Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.2</span></p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -279,6 +280,7 @@ function mergeModels(block){
       out[base]=vals.find(v=>v!=null); if(out[base]===undefined) out[base]=null;
     }
   }
+  Object.defineProperty(out,'_m',{value:groups,enumerable:false}); // keep each model's own values too
   return out;
 }
 
@@ -322,14 +324,10 @@ function windAt(i,ftAGL){
   return {spd:Math.hypot(u,v),dir:(Math.atan2(-u,-v)/d2r+360)%360};
 }
 
-function cloudCat(pct){
-  const o=r(pct/12.5);
-  if(o===0) return ['Clear','0 oktas'];
-  if(o<=2) return ['Few',o+' oktas'];
-  if(o<=4) return ['Scattered',o+' oktas'];
-  if(o<=7) return ['Broken',o+' oktas'];
-  return ['Overcast','8 oktas'];
-}
+// Percent cover to oktas, WMO style: any cloud is at least 1/8, anything short of full cover is at most 7/8
+function oktas(pct){ if(pct<=0) return 0; if(pct>=100) return 8; return Math.min(7,Math.max(1,r(pct/12.5))); }
+const catOf=o=>o===0?'Clear':o<=2?'Few':o<=4?'Scattered':o<=7?'Broken':'Overcast';
+const MNAME={ukmo_seamless:'Met Office',best_match:'other model'};
 // Minimum approach speed = 1.5 × stall speed + half the wind speed, rounded up to the next knot
 function renderApproach(src){
   const vs=parseFloat($('vs').value);
@@ -371,14 +369,31 @@ function render(){
   $('temp').innerHTML=`${r(src.T)}<small>°C</small>`;
   $('dew').textContent=`Dew point ${r(src.Td)}°C`+(H.precipitation_probability?.[i]!=null?` · Rain ${H.precipitation_probability[i]}%`:'');
 
-  if(src.cl!=null){
-    const [cat,ok]=cloudCat(src.cl);
-    $('cc').textContent=cat;
-    $('ccs').textContent=`Low cloud ${ok}`+(src.cc!=null?` · total ${r(src.cc)}%`:'');
-  } else if(src.cc!=null){
-    const [cat,ok]=cloudCat(src.cc);
-    $('cc').textContent=cat; $('ccs').textContent=`Total cloud ${ok}`;
-  } else { $('cc').textContent='–'; $('ccs').textContent='No cloud data'; }
+  // cloud: low cloud (below ~3 km) if available, else total; show each model's view so disagreement is visible
+  const ck=src.cl!=null?'cloud_cover_low':src.cc!=null?'cloud_cover':null;
+  $('cc').classList.remove('rng');
+  if(!ck){ $('cc').textContent='–'; $('ccs').textContent='No cloud data'; }
+  else {
+    const label=ck==='cloud_cover_low'?'Low cloud':'Total cloud';
+    const pm=[];
+    for(const m of MODELS){
+      let v=null;
+      if(p.now&&C._m&&C._m[ck]&&C._m[ck][m]!=null) v=C._m[ck][m];
+      if(v==null&&H._m&&H._m[ck]&&H._m[ck][m]) v=H._m[ck][m][i];
+      if(v!=null) pm.push({m,o:oktas(v)});
+    }
+    if(pm.length>1){
+      const lo=Math.min(...pm.map(x=>x.o)), hi=Math.max(...pm.map(x=>x.o));
+      const split=catOf(lo)!==catOf(hi);
+      $('cc').textContent=split?`${catOf(lo)}–${catOf(hi)}`:catOf(lo);
+      if(split) $('cc').classList.add('rng');
+      $('ccs').textContent=`${label}: `+pm.map(x=>`${MNAME[x.m]} ${x.o}/8`).join(', ')+(split?'. The models disagree.':'');
+    } else {
+      const o=oktas(ck==='cloud_cover_low'?src.cl:src.cc);
+      $('cc').textContent=catOf(o);
+      $('ccs').textContent=`${label} ${o}/8`+(ck==='cloud_cover_low'&&src.cc!=null?` · total ${r(src.cc)}%`:'');
+    }
+  }
   if(src.T!=null&&src.Td!=null){
     const base=Math.max(0,(src.T-src.Td)*400);
     $('cb').innerHTML=`${(r(base/100)*100).toLocaleString('en-GB')}<small>ft</small>`;
