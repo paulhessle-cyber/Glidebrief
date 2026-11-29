@@ -2,12 +2,11 @@ name: Glide Brief relay
 
 # Every 10 minutes, collects data that browsers can't fetch directly and
 # publishes it to the "data" branch, where Glide Brief reads it:
-#   metar.json   - the latest UK METARs (real airport observations) from aviationweather.gov
-#   flights.json - today's OGN FlightBook flight log for the airfields listed below
-#
-# GitHub runs the schedule as whoever last changed the cron line, and that
-# person needs write access to this repo. If you change the schedule, make
-# the edit yourself.
+#   metar.json    - the latest UK METARs (real airport observations) from aviationweather.gov
+#   flights.json  - today's OGN FlightBook flight log for the airfields listed below
+#   launches.json - measured winch launch heights from the launch logger on the droplet
+#                   (droplet/launchlog.py), once the LAUNCHES_URL repo variable is set
+# GitHub can start scheduled runs a few minutes late when it's busy.
 
 on:
   schedule:
@@ -86,13 +85,29 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Fetch launch heights (launch logger on the droplet)
+        id: launches
+        if: vars.LAUNCHES_URL != ''
+        env:
+          LAUNCHES_URL: ${{ vars.LAUNCHES_URL }}
+        run: |
+          set -uo pipefail
+          if curl -fsS --retry 2 --retry-delay 5 --max-time 30 -A "$UA" "$LAUNCHES_URL" -o launches.json \
+             && jq -e '(.launches | type) == "array" and (.date | type) == "string"' launches.json > /dev/null; then
+            echo "Launches measured on $(jq -r .date launches.json): $(jq '.launches | length' launches.json)"
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -f launches.json
+            echo "::warning::Couldn't get launch heights from the droplet; keeping the last good file."
+          fi
+
       - name: Publish to the data branch
-        if: steps.metar.outputs.ok == 'true' || steps.flights.outputs.ok == 'true'
+        if: steps.metar.outputs.ok == 'true' || steps.flights.outputs.ok == 'true' || steps.launches.outputs.ok == 'true'
         run: |
           set -euo pipefail
           mkdir publish
           base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data"
-          for f in metar.json flights.json; do
+          for f in metar.json flights.json launches.json; do
             if [ -s "$f" ]; then
               cp "$f" publish/
             else

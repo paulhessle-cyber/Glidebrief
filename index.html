@@ -147,7 +147,7 @@ input[type=number]{font:600 16px Barlow,sans-serif;color:var(--ink);background:v
     <div class="card"><h2>Runways</h2><div class="rw" id="rw">–</div></div>
   </div>
 
-  <p class="note">Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10. Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more. Imagery © Esri. Runways come from OpenStreetMap. Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths. When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height. "Observed nearby" shows the latest METARs (real airport observations) from within 100 km. The glidebrief repo's METAR relay collects them from aviationweather.gov every 10 minutes. Their cloud heights are above each reporting airport, not your airfield. "Flights today" comes from the OGN FlightBook, collected by the same relay, so it only includes FLARM/OGN-tracked aircraft. Glider flights behind a tug count as aerotows and the rest as winch launches. Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.4</span></p>
+  <p class="note">Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10. Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more. Imagery © Esri. Runways come from OpenStreetMap. Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths. When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height. "Observed nearby" shows the latest METARs (real airport observations) from within 100 km. The glidebrief repo's METAR relay collects them from aviationweather.gov every 10 minutes. Their cloud heights are above each reporting airport, not your airfield. "Flights today" comes from the OGN FlightBook, collected by the same relay, so it only includes FLARM/OGN-tracked aircraft. Glider flights behind a tug count as aerotows and the rest as winch launches. Launch heights are measured at the top of each winch launch when the launch logger is running on the droplet. Until then, they're each flight's highest point. Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.5</span></p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -201,6 +201,8 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 const OBS_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/data/metar.json';
 // Today's OGN FlightBook log(s), published by the same relay
 const FL_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/data/flights.json';
+// Measured launch heights from the launch logger on the droplet (droplet/launchlog.py), via the relay
+const LAUNCH_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/data/launches.json';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r=Math.round, d2r=Math.PI/180;
@@ -216,7 +218,7 @@ $('glider').innerHTML=GLIDERS.map((g,i)=>`<option value="${i}">${esc(g[0])}${g[1
   $('vs').value=GLIDERS[gi][1]!=null?GLIDERS[gi][1]:(savedVs>0?savedVs:'');
 }
 
-let state={wx:null,rwys:[],positions:[],fetchedAt:0,fieldIdx:0,obs:null,obsErr:'',fl:null,flErr:''};
+let state={wx:null,rwys:[],positions:[],fetchedAt:0,fieldIdx:0,obs:null,obsErr:'',fl:null,flErr:'',launches:null};
 const rwyCache={};
 
 // ---------- Map ----------
@@ -525,18 +527,31 @@ function renderObs(){
 
 // ---------- Flight log (OGN FlightBook) ----------
 // Glider flights with a tug are aerotows; other glider flights (not towing) are winch launches.
-// FlightBook gives each flight's highest point above the airfield (max_height, metres), not the launch
-// height itself, so circuit flights under 3 minutes (usually launch failures) are left out of the average.
-function flightStats(log){
+// Launch height: the launch logger's measured top of each winch launch, matched to FlightBook flights by
+// take-off time (within 60 s). Without the logger, it falls back to each flight's highest point
+// (FlightBook's max_height), which reads high if a flight soared. Flights under 3 minutes (usually
+// launch failures) count as launches but are left out of the average.
+function flightStats(log,launches){
   const dev=Array.isArray(log.devices)?log.devices:[], fl=Array.isArray(log.flights)?log.flights:[];
   const glider=f=>dev[f.device]&&Number(dev[f.device].aircraft_type)===1;
   const aero=fl.filter(f=>glider(f)&&f.tow!=null);
   const winch=fl.filter(f=>glider(f)&&f.tow==null&&!f.towing);
   const longest=a=>a.reduce((m,f)=>!m||(Number(f.duration)||0)>(Number(m.duration)||0)?f:m,null);
-  let full=winch.filter(f=>Number(f.duration)>=180&&isFinite(Number(f.max_height)));
-  if(!full.length) full=winch.filter(f=>isFinite(Number(f.max_height)));
-  const avgM=full.length?full.reduce((s,f)=>s+Number(f.max_height),0)/full.length:null;
-  return {winch,aero,full,avgM,lw:longest(winch),la:longest(aero)};
+  const pool=(Array.isArray(launches)?launches:[]).filter(x=>x&&x.kind==='winch'&&isFinite(Number(x.t))&&isFinite(Number(x.top_m)));
+  const topOf=new Map(), used=new Set();
+  for(const f of winch){
+    const t0=Number(f.start_tsp); if(!isFinite(t0)) continue;
+    let best=-1, bd=61;
+    pool.forEach((x,i)=>{ const dd=Math.abs(Number(x.t)-t0); if(!used.has(i)&&dd<bd){ bd=dd; best=i; } });
+    if(best>=0){ used.add(best); topOf.set(f,Number(pool[best].top_m)); }
+  }
+  let full=winch.filter(f=>Number(f.duration)>=180);
+  if(!full.length) full=winch.slice();
+  const measured=full.filter(f=>topOf.has(f)), est=full.filter(f=>isFinite(Number(f.max_height)));
+  const avg=(a,h)=>a.reduce((s,f)=>s+h(f),0)/a.length;
+  const method=measured.length?'measured':est.length?'highest':'none';
+  const avgM=method==='measured'?avg(measured,f=>topOf.get(f)):method==='highest'?avg(est,f=>Number(f.max_height)):null;
+  return {winch,aero,full,avgM,method,nMeasured:measured.length,excl:winch.length-full.length,lw:longest(winch),la:longest(aero)};
 }
 const fmtDur=s=>{ s=Math.round(Number(s)||0); const h=Math.floor(s/3600), m=Math.floor(s%3600/60);
   return h?`${h} h ${m} min`:`${m} min ${s%60} s`; };
@@ -544,12 +559,14 @@ const fmtDay=day=>{ const t=Date.parse(day+'T12:00:00Z'); return isFinite(t)
   ? new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/London'}) : day; };
 
 async function loadFlights(){
+  const get=async url=>{ const res=await fetch(url+'?t='+Math.floor(Date.now()/60000),{cache:'no-store'});
+    if(res.status===404) return null; if(!res.ok) throw new Error('status '+res.status); return res.json(); };
   try{
-    const res=await fetch(FL_URL+'?t='+Math.floor(Date.now()/60000),{cache:'no-store'});
-    if(res.status===404){ state.fl=null; state.flErr='The flight log appears once the relay has run.'; }
-    else if(!res.ok) throw new Error('status '+res.status);
-    else { state.fl=await res.json(); state.flErr=''; }
+    const fl=await get(FL_URL);
+    if(fl===null){ state.fl=null; state.flErr='The flight log appears once the relay has run.'; }
+    else { state.fl=fl; state.flErr=''; }
   }catch(e){ if(!state.fl) state.flErr='Flight log unavailable right now. Will retry.'; }
+  try{ const l=await get(LAUNCH_URL); if(l!==null) state.launches=l; }catch(e){ /* keep the last copy */ }
   renderFlights();
 }
 function renderFlights(){
@@ -563,7 +580,8 @@ function renderFlights(){
   const dev=Array.isArray(log.devices)?log.devices:[];
   const who=fl=>{ const x=dev[fl.device]||{}; return x.registration||x.competition||'unidentified glider'; };
   const at=fl=>String(fl.start||'').replace('h',':');
-  const s=flightStats(log), n=s.winch.length, t=s.aero.length;
+  const L=state.launches, lz=L&&L.date===day&&Array.isArray(L.launches)?L.launches:null;
+  const s=flightStats(log,lz), n=s.winch.length, t=s.aero.length;
   if(!n&&!t){ box.innerHTML='<div class="sub">No glider flights logged yet.</div>'; }
   else box.innerHTML='<div class="fl2">'+
     `<div class="flt"><div class="flk">Winch · ${n} launch${n===1?'':'es'}</div>`+
@@ -573,8 +591,10 @@ function renderFlights(){
     `<div class="flt"><div class="flk">Aerotow · ${t} tow${t===1?'':'s'}</div>`+
     (t?`<div class="fln s">${fmtDur(s.la.duration)}</div><div class="sub">Longest flight · ${esc(who(s.la))}, ${esc(at(s.la))}</div>`
       :'<div class="sub">None yet</div>')+'</div></div>';
-  const excl=n-s.full.length, fAt=Date.parse(d.fetched);
-  up.textContent=(n?`Launch height is each winch flight's highest point above the airfield, so it reads high if a flight soared.`+
+  const excl=s.excl, fAt=Date.parse(d.fetched), nf=s.full.length;
+  up.textContent=(n?(s.method==='measured'
+      ?`Launch height is measured at the top of each winch launch (${s.nMeasured} of ${nf} launch${nf===1?'':'es'}).`
+      :`Launch height is each winch flight's highest point above the airfield, so it reads high if a flight soared.`)+
     (excl?` The average leaves out ${excl} flight${excl===1?'':'s'} under 3 minutes (probably launch failures).`:''):'')+
     (isFinite(fAt)?` Log collected ${hhmm(fAt)}.`:'');
 }
