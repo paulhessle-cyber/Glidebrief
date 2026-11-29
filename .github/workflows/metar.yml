@@ -1,0 +1,73 @@
+name: METAR relay
+
+# Collects the latest UK METARs (real airport weather observations) from
+# aviationweather.gov every 10 minutes and publishes them as metar.json on the
+# "data" branch. Glide Brief reads that file. Browsers can't fetch from
+# aviationweather.gov directly, so this does it on GitHub's servers instead.
+
+on:
+  schedule:
+    - cron: '5,15,25,35,45,55 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/metar.yml']
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: metar-relay
+  cancel-in-progress: true
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch UK METARs
+        id: fetch
+        run: |
+          set -uo pipefail
+          url='https://aviationweather.gov/api/data/metar?bbox=49.8,-8.7,61,2&format=json&hours=2'
+          if curl -fsS --retry 3 --retry-delay 10 --max-time 60 \
+                -A "glidebrief-metar-relay (github.com/${GITHUB_REPOSITORY})" "$url" -o raw.json \
+             && jq -c --arg fetched "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+                  {fetched: $fetched, source: "aviationweather.gov",
+                   obs: ([ .[]
+                           | select((.rawOb // "") != "" and .lat != null and .lon != null and .icaoId != null)
+                           | {id: .icaoId, name: (.name // ""), lat, lon, t: (.obsTime // 0), raw: .rawOb} ]
+                         | group_by(.id) | map(max_by(.t)))}' raw.json > metar.json \
+             && [ "$(jq '.obs | length' metar.json)" -gt 0 ]; then
+            echo "Stations with a recent METAR: $(jq '.obs | length' metar.json)"
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            # A blip at aviationweather.gov shouldn't fail the run (and email you):
+            # skip publishing and keep the last good file until the next run.
+            echo "::warning::Couldn't get METARs this time; keeping the last good file."
+          fi
+
+      - name: Publish to the data branch
+        if: steps.fetch.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          mkdir publish && mv metar.json publish/ && cd publish
+          git init -q -b data
+          git add metar.json
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "METARs $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" data
+
+      - name: Keep the schedule switched on
+        # GitHub pauses scheduled workflows in public repos after 60 days with no
+        # activity. Re-enabling it once a day stops that from happening.
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%H)" = "03" ] && [ "$(date -u +%M)" -lt 10 ]; then
+            gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/metar.yml/enable"
+          fi
