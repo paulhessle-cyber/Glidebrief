@@ -1,0 +1,22 @@
+[Unit]
+Description=Glide Brief launch logger (measured winch launch heights from OGN)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/glidebrief
+ExecStart=/opt/glidebrief/venv/bin/python /opt/glidebrief/launchlog.py
+# Where to write the day's launches. Put it in a folder your web server already serves,
+# e.g. next to the thermals map so it's at https://odds.formintel.co.uk/thermals/launches.json
+Environment=GB_OUT=/var/www/glidebrief/launches.json
+# Airfield (defaults are Pocklington):
+# Environment=GB_LAT=53.92598 GB_LON=-0.79478 GB_ELEV_M=27
+Restart=always
+RestartSec=30
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

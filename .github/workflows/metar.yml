@@ -1,9 +1,12 @@
-name: METAR relay
+name: Glide Brief relay
 
-# Collects the latest UK METARs (real airport weather observations) from
-# aviationweather.gov every 10 minutes and publishes them as metar.json on the
-# "data" branch. Glide Brief reads that file. Browsers can't fetch from
-# aviationweather.gov directly, so this does it on GitHub's servers instead.
+# Every 10 minutes, collects data that browsers can't fetch directly and
+# publishes it to the "data" branch, where Glide Brief reads it:
+#   metar.json    - the latest UK METARs (real airport observations) from aviationweather.gov
+#   flights.json  - today's OGN FlightBook flight log for the airfields listed below
+#   launches.json - measured winch launch heights from the launch logger on the droplet
+#                   (droplet/launchlog.py), once the LAUNCHES_URL repo variable is set
+# GitHub can start scheduled runs a few minutes late when it's busy.
 
 on:
   schedule:
@@ -21,18 +24,22 @@ concurrency:
   group: metar-relay
   cancel-in-progress: true
 
+env:
+  # OGN FlightBook airfield codes (OurAirports idents), space-separated. Pocklington = GB-0391.
+  FLIGHTBOOK_AIRFIELDS: GB-0391
+  UA: glidebrief-relay (github.com/${{ github.repository }})
+
 jobs:
   relay:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Fetch UK METARs
-        id: fetch
+        id: metar
         run: |
           set -uo pipefail
           url='https://aviationweather.gov/api/data/metar?bbox=49.8,-8.7,61,2&format=json&hours=2'
-          if curl -fsS --retry 3 --retry-delay 10 --max-time 60 \
-                -A "glidebrief-metar-relay (github.com/${GITHUB_REPOSITORY})" "$url" -o raw.json \
+          if curl -fsS --retry 3 --retry-delay 10 --max-time 60 -A "$UA" "$url" -o raw.json \
              && jq -c --arg fetched "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
                   {fetched: $fetched, source: "aviationweather.gov",
                    obs: ([ .[]
@@ -44,20 +51,76 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             # A blip at aviationweather.gov shouldn't fail the run (and email you):
-            # skip publishing and keep the last good file until the next run.
+            # keep the last good file until the next run.
+            rm -f metar.json
             echo "::warning::Couldn't get METARs this time; keeping the last good file."
           fi
 
+      - name: Fetch today's flight log (OGN FlightBook)
+        id: flights
+        run: |
+          set -uo pipefail
+          hour=$(TZ=Europe/London date +%H)
+          if [ "$hour" -lt 7 ] || [ "$hour" -gt 21 ]; then
+            echo "Outside flying hours; keeping the last flight log."
+            exit 0
+          fi
+          day=$(TZ=Europe/London date +%F)
+          echo '{}' > logs.json
+          ok=true
+          for code in $FLIGHTBOOK_AIRFIELDS; do
+            if curl -fsS --retry 2 --retry-delay 10 --max-time 60 -A "$UA" \
+                  "https://flightbook.glidernet.org/api/logbook/${code}/${day}" -o fb.json \
+               && jq -e '(.flights | type) == "array" and (.devices | type) == "array"' fb.json > /dev/null; then
+              jq --arg c "$code" --slurpfile fb fb.json '. + {($c): $fb[0]}' logs.json > tmp.json && mv tmp.json logs.json
+              echo "$code: $(jq '.flights | length' fb.json) flights on $day"
+            else
+              ok=false
+              echo "::warning::Couldn't get the FlightBook log for $code; keeping the last good file."
+            fi
+          done
+          if [ "$ok" = true ]; then
+            jq -c --arg fetched "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg day "$day" \
+              '{fetched: $fetched, date: $day, source: "flightbook.glidernet.org", logs: .}' logs.json > flights.json
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fetch launch heights (launch logger on the droplet)
+        id: launches
+        if: vars.LAUNCHES_URL != ''
+        env:
+          LAUNCHES_URL: ${{ vars.LAUNCHES_URL }}
+        run: |
+          set -uo pipefail
+          if curl -fsS --retry 2 --retry-delay 5 --max-time 30 -A "$UA" "$LAUNCHES_URL" -o launches.json \
+             && jq -e '(.launches | type) == "array" and (.date | type) == "string"' launches.json > /dev/null; then
+            echo "Launches measured on $(jq -r .date launches.json): $(jq '.launches | length' launches.json)"
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -f launches.json
+            echo "::warning::Couldn't get launch heights from the droplet; keeping the last good file."
+          fi
+
       - name: Publish to the data branch
-        if: steps.fetch.outputs.ok == 'true'
+        if: steps.metar.outputs.ok == 'true' || steps.flights.outputs.ok == 'true' || steps.launches.outputs.ok == 'true'
         run: |
           set -euo pipefail
-          mkdir publish && mv metar.json publish/ && cd publish
+          mkdir publish
+          base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data"
+          for f in metar.json flights.json launches.json; do
+            if [ -s "$f" ]; then
+              cp "$f" publish/
+            else
+              # Not refreshed this run: carry the last published copy over.
+              curl -fsS --max-time 30 "$base/$f" -o "publish/$f" || rm -f "publish/$f"
+            fi
+          done
+          cd publish
           git init -q -b data
-          git add metar.json
+          git add -A
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -q -m "METARs $(date -u +%Y-%m-%dT%H:%MZ)"
+              commit -q -m "Relay data $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" data
 
       - name: Keep the schedule switched on
