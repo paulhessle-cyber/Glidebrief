@@ -1,22 +1,19 @@
-name: Store airfield data
-# Saves reference data in the repo, so the app doesn't depend on live lookups for it:
-#   runways.json  - every airfield's runways, from OpenStreetMap
-#   stations.json - the METAR stations around the UK (code, name, position), from aviationweather.gov
-# Run it again from the Actions tab (Store airfield data > Run workflow) after adding an
-# airfield, or if a runway or METAR station changes. It only commits files that changed.
+name: Store runways
+# Looks up every airfield's runways on OpenStreetMap and saves them in runways.json, so the
+# app's runway numbers don't depend on a live lookup. Run it again from the Actions tab
+# (Store runways > Run workflow) after adding an airfield, or if a runway changes.
 on:
   workflow_dispatch:
   push:
     paths:
       - tools/fetch_runways.py
-      - tools/fetch_stations.py
       - .github/workflows/runways.yml
 
 permissions:
   contents: write
 
 concurrency:
-  group: airfield-data-${{ github.ref }}
+  group: runways-${{ github.ref }}
 
 jobs:
   store:
@@ -26,38 +23,25 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Look up runways on OpenStreetMap
-        continue-on-error: true
-        run: python3 tools/fetch_runways.py > runways.new.json || { rm -f runways.new.json; exit 1; }
+        run: python3 tools/fetch_runways.py > runways.new.json
 
-      - name: Look up METAR stations
-        continue-on-error: true
-        run: python3 tools/fetch_stations.py > stations.new.json || { rm -f stations.new.json; exit 1; }
-
-      - name: Save the files that changed
+      - name: Save runways.json if anything changed
         run: |
-          changed=""
-          for f in runways stations; do
-            [ -s "$f.new.json" ] || continue
-            if python3 -c "
+          if python3 -c "
           import json, sys
-          drop = lambda d: {k: v for k, v in d.items() if k != 'fetched'}
-          new = json.load(open('$f.new.json'))
+          new = json.load(open('runways.new.json'))
           try:
-              old = json.load(open('$f.json'))
+              old = json.load(open('runways.json'))
           except Exception:
               old = {}
-          sys.exit(0 if drop(old) == drop(new) else 1)
+          sys.exit(0 if old.get('fields') == new['fields'] else 1)
           "; then
-              echo "$f.json unchanged"
-              rm "$f.new.json"
-            else
-              mv "$f.new.json" "$f.json"
-              changed="$changed $f.json"
-            fi
-          done
-          if [ -z "$changed" ]; then exit 0; fi
+            echo "Runways unchanged"
+            exit 0
+          fi
+          mv runways.new.json runways.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add $changed
-          git commit -m "Store airfield data:$changed"
+          git add runways.json
+          git commit -m "Store runways from OpenStreetMap"
           git push origin "HEAD:${GITHUB_REF_NAME}"

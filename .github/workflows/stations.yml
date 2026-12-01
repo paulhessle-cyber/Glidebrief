@@ -1,0 +1,50 @@
+name: Store METAR stations
+# Saves the METAR stations around the UK (code, name, position) as stations.json, so the app can
+# pick the stations nearest each airfield and fetch their METARs live. Run it again from the
+# Actions tab (Store METAR stations > Run workflow) if a station opens or closes. It only commits
+# when the list has changed.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/fetch_stations.py
+      - .github/workflows/stations.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stations-${{ github.ref }}
+
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look up METAR stations
+        run: python3 tools/fetch_stations.py > stations.new.json
+
+      - name: Save stations.json if anything changed
+        run: |
+          if python3 -c "
+          import json, sys
+          drop = lambda d: {k: v for k, v in d.items() if k != 'fetched'}
+          new = json.load(open('stations.new.json'))
+          try:
+              old = json.load(open('stations.json'))
+          except Exception:
+              old = {}
+          sys.exit(0 if drop(old) == drop(new) else 1)
+          "; then
+            echo "Stations unchanged"
+            exit 0
+          fi
+          mv stations.new.json stations.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stations.json
+          git commit -m "Store METAR stations"
+          git pull --rebase -q origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}"
