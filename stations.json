@@ -1,0 +1,654 @@
+{
+ "fetched": "2026-12-01T20:54:41Z",
+ "source": "aviationweather.gov (station catalogue)",
+ "stations": [
+  {
+   "id": "EGAA",
+   "name": "Belfast Intl",
+   "lat": 54.654,
+   "lon": -6.225
+  },
+  {
+   "id": "EGAC",
+   "name": "Belfast/Harbour Arpt",
+   "lat": 54.614,
+   "lon": -5.873
+  },
+  {
+   "id": "EGAE",
+   "name": "Derry/City Arpt",
+   "lat": 55.043,
+   "lon": -7.161
+  },
+  {
+   "id": "EGBB",
+   "name": "Birmingham Intl",
+   "lat": 52.46,
+   "lon": -1.758
+  },
+  {
+   "id": "EGBJ",
+   "name": "Gloucestershire Arpt",
+   "lat": 51.892,
+   "lon": -2.161
+  },
+  {
+   "id": "EGCC",
+   "name": "Manchester Intl",
+   "lat": 53.354,
+   "lon": -2.275
+  },
+  {
+   "id": "EGCK",
+   "name": "Caernarfon Arpt",
+   "lat": 53.104,
+   "lon": -4.34
+  },
+  {
+   "id": "EGDM",
+   "name": "Boscombe Down",
+   "lat": 51.153,
+   "lon": -1.75
+  },
+  {
+   "id": "EGDR",
+   "name": "Culdrose )",
+   "lat": 50.084,
+   "lon": -5.257
+  },
+  {
+   "id": "EGDY",
+   "name": "Yeovilton Arpt)",
+   "lat": 51.006,
+   "lon": -2.643
+  },
+  {
+   "id": "EGEC",
+   "name": "Campbeltown Arpt",
+   "lat": 55.437,
+   "lon": -5.686
+  },
+  {
+   "id": "EGEO",
+   "name": "Oban Arpt",
+   "lat": 56.464,
+   "lon": -5.4
+  },
+  {
+   "id": "EGFF",
+   "name": "Cardiff Intl",
+   "lat": 51.397,
+   "lon": -3.343
+  },
+  {
+   "id": "EGGD",
+   "name": "Bristol Intl",
+   "lat": 51.383,
+   "lon": -2.719
+  },
+  {
+   "id": "EGGP",
+   "name": "Liverpool/Lennon Arpt",
+   "lat": 53.334,
+   "lon": -2.85
+  },
+  {
+   "id": "EGGW",
+   "name": "Luton Arpt",
+   "lat": 51.875,
+   "lon": -0.368
+  },
+  {
+   "id": "EGHC",
+   "name": "Penzance/Lands End Arpt",
+   "lat": 50.103,
+   "lon": -5.671
+  },
+  {
+   "id": "EGHE",
+   "name": "Scilly Isles/St Marys Arpt",
+   "lat": 49.914,
+   "lon": -6.296
+  },
+  {
+   "id": "EGHH",
+   "name": "Bournemouth Intl",
+   "lat": 50.779,
+   "lon": -1.836
+  },
+  {
+   "id": "EGHI",
+   "name": "Southampton Intl",
+   "lat": 50.944,
+   "lon": -1.358
+  },
+  {
+   "id": "EGHQ",
+   "name": "Newquay/Cornwall Arpt",
+   "lat": 50.438,
+   "lon": -4.998
+  },
+  {
+   "id": "EGJA",
+   "name": "Alderney Arpt",
+   "lat": 49.706,
+   "lon": -2.215
+  },
+  {
+   "id": "EGJB",
+   "name": "Guernsey Arpt",
+   "lat": 49.433,
+   "lon": -2.598
+  },
+  {
+   "id": "EGJJ",
+   "name": "Jersey Arpt",
+   "lat": 49.21,
+   "lon": -2.194
+  },
+  {
+   "id": "EGKA",
+   "name": "Shoreham Arpt",
+   "lat": 50.836,
+   "lon": -0.294
+  },
+  {
+   "id": "EGKB",
+   "name": "London/Biggin Hill Arpt",
+   "lat": 51.33,
+   "lon": 0.033
+  },
+  {
+   "id": "EGKK",
+   "name": "London/Gatwick Arpt",
+   "lat": 51.148,
+   "lon": -0.19
+  },
+  {
+   "id": "EGLC",
+   "name": "London City Arpt",
+   "lat": 51.505,
+   "lon": 0.055
+  },
+  {
+   "id": "EGLF",
+   "name": "Farnborough Arpt",
+   "lat": 51.28,
+   "lon": -0.773
+  },
+  {
+   "id": "EGLL",
+   "name": "London/Heathrow Intl",
+   "lat": 51.477,
+   "lon": -0.461
+  },
+  {
+   "id": "EGMC",
+   "name": "Southend Arpt",
+   "lat": 51.571,
+   "lon": 0.696
+  },
+  {
+   "id": "EGMD",
+   "name": "Lydd Arpt",
+   "lat": 50.956,
+   "lon": 0.939
+  },
+  {
+   "id": "EGNH",
+   "name": "Blackpool Arpt",
+   "lat": 53.774,
+   "lon": -3.039
+  },
+  {
+   "id": "EGNJ",
+   "name": "Humberside Intl",
+   "lat": 53.58,
+   "lon": -0.341
+  },
+  {
+   "id": "EGNM",
+   "name": "Leeds Bradford Intl",
+   "lat": 53.862,
+   "lon": -1.665
+  },
+  {
+   "id": "EGNO",
+   "name": "Warton Arpt",
+   "lat": 53.746,
+   "lon": -2.889
+  },
+  {
+   "id": "EGNR",
+   "name": "Hawarden Arpt",
+   "lat": 53.175,
+   "lon": -2.987
+  },
+  {
+   "id": "EGNS",
+   "name": "Isle Of Man Arpt",
+   "lat": 54.085,
+   "lon": -4.632
+  },
+  {
+   "id": "EGNT",
+   "name": "Newcastle Intl",
+   "lat": 55.037,
+   "lon": -1.702
+  },
+  {
+   "id": "EGNV",
+   "name": "Teesside Intl",
+   "lat": 54.511,
+   "lon": -1.418
+  },
+  {
+   "id": "EGNX",
+   "name": "Nottingham/E Midlands Arpt",
+   "lat": 52.833,
+   "lon": -1.333
+  },
+  {
+   "id": "EGOM",
+   "name": "Spadeadam",
+   "lat": 55.05,
+   "lon": -2.554
+  },
+  {
+   "id": "EGOP",
+   "name": "Pembry Sands",
+   "lat": 51.714,
+   "lon": -4.367
+  },
+  {
+   "id": "EGOS",
+   "name": "Shawbury Arpt",
+   "lat": 52.795,
+   "lon": -2.665
+  },
+  {
+   "id": "EGOV",
+   "name": "Valley",
+   "lat": 53.252,
+   "lon": -4.536
+  },
+  {
+   "id": "EGOW",
+   "name": "Woodvale",
+   "lat": 53.582,
+   "lon": -3.055
+  },
+  {
+   "id": "EGPA",
+   "name": "Kirkwall Arpt",
+   "lat": 58.958,
+   "lon": -2.905
+  },
+  {
+   "id": "EGPB",
+   "name": "Sumburgh Arpt",
+   "lat": 59.88,
+   "lon": -1.296
+  },
+  {
+   "id": "EGPC",
+   "name": "Wick Arpt",
+   "lat": 58.459,
+   "lon": -3.093
+  },
+  {
+   "id": "EGPD",
+   "name": "Aberdeen Arpt",
+   "lat": 57.205,
+   "lon": -2.205
+  },
+  {
+   "id": "EGPE",
+   "name": "Inverness Arpt",
+   "lat": 57.538,
+   "lon": -4.053
+  },
+  {
+   "id": "EGPF",
+   "name": "Glasgow Arpt",
+   "lat": 55.867,
+   "lon": -4.433
+  },
+  {
+   "id": "EGPH",
+   "name": "Edinburgh Arpt",
+   "lat": 55.952,
+   "lon": -3.36
+  },
+  {
+   "id": "EGPI",
+   "name": "Islay Arpt",
+   "lat": 55.681,
+   "lon": -6.25
+  },
+  {
+   "id": "EGPK",
+   "name": "Prestwick Intl",
+   "lat": 55.509,
+   "lon": -4.587
+  },
+  {
+   "id": "EGPL",
+   "name": "Benbecula Isl Arpt",
+   "lat": 57.475,
+   "lon": -7.364
+  },
+  {
+   "id": "EGPN",
+   "name": "Dundee Arpt",
+   "lat": 56.453,
+   "lon": -3.026
+  },
+  {
+   "id": "EGPO",
+   "name": "Stornoway Arpt",
+   "lat": 58.215,
+   "lon": -6.329
+  },
+  {
+   "id": "EGPU",
+   "name": "Tiree Island Arpt",
+   "lat": 56.499,
+   "lon": -6.872
+  },
+  {
+   "id": "EGQA",
+   "name": "Tain Range",
+   "lat": 57.825,
+   "lon": -3.955
+  },
+  {
+   "id": "EGQK",
+   "name": "Kinloss",
+   "lat": 57.646,
+   "lon": -3.563
+  },
+  {
+   "id": "EGQL",
+   "name": "Leuchars",
+   "lat": 56.377,
+   "lon": -2.862
+  },
+  {
+   "id": "EGQM",
+   "name": "Boulmer",
+   "lat": 55.421,
+   "lon": -1.601
+  },
+  {
+   "id": "EGQS",
+   "name": "Lossiemouth",
+   "lat": 57.711,
+   "lon": -3.324
+  },
+  {
+   "id": "EGSC",
+   "name": "Cambridge Arpt",
+   "lat": 52.205,
+   "lon": 0.175
+  },
+  {
+   "id": "EGSH",
+   "name": "Norwich Intl",
+   "lat": 52.676,
+   "lon": 1.283
+  },
+  {
+   "id": "EGSS",
+   "name": "London/Stansted Arpt",
+   "lat": 51.881,
+   "lon": 0.223
+  },
+  {
+   "id": "EGSY",
+   "name": "St Athan Arpt",
+   "lat": 51.406,
+   "lon": -3.434
+  },
+  {
+   "id": "EGTC",
+   "name": "Cranfield Arpt",
+   "lat": 52.072,
+   "lon": -0.617
+  },
+  {
+   "id": "EGTE",
+   "name": "Exeter Arpt",
+   "lat": 50.737,
+   "lon": -3.406
+  },
+  {
+   "id": "EGTK",
+   "name": "Oxford Arpt",
+   "lat": 51.838,
+   "lon": -1.317
+  },
+  {
+   "id": "EGUB",
+   "name": "Benson",
+   "lat": 51.62,
+   "lon": -1.099
+  },
+  {
+   "id": "EGUL",
+   "name": "Lakenheath",
+   "lat": 52.409,
+   "lon": 0.561
+  },
+  {
+   "id": "EGUN",
+   "name": "Mildenhall",
+   "lat": 52.362,
+   "lon": 0.486
+  },
+  {
+   "id": "EGUW",
+   "name": "Wattisham",
+   "lat": 52.124,
+   "lon": 0.957
+  },
+  {
+   "id": "EGVA",
+   "name": "Fairford",
+   "lat": 51.682,
+   "lon": -1.79
+  },
+  {
+   "id": "EGVN",
+   "name": "Brize Norton",
+   "lat": 51.758,
+   "lon": -1.578
+  },
+  {
+   "id": "EGVO",
+   "name": "Odiham",
+   "lat": 51.239,
+   "lon": -0.945
+  },
+  {
+   "id": "EGVP",
+   "name": "Middle Wallop",
+   "lat": 51.139,
+   "lon": -1.569
+  },
+  {
+   "id": "EGWC",
+   "name": "Cosford",
+   "lat": 52.64,
+   "lon": -2.311
+  },
+  {
+   "id": "EGWU",
+   "name": "Northolt",
+   "lat": 51.549,
+   "lon": -0.417
+  },
+  {
+   "id": "EGXC",
+   "name": "Coningsby",
+   "lat": 53.094,
+   "lon": -0.173
+  },
+  {
+   "id": "EGXE",
+   "name": "Leeming",
+   "lat": 54.297,
+   "lon": -1.533
+  },
+  {
+   "id": "EGXS",
+   "name": "Donna Nook",
+   "lat": 53.475,
+   "lon": 0.152
+  },
+  {
+   "id": "EGXT",
+   "name": "Wittering Arpt",
+   "lat": 52.611,
+   "lon": -0.461
+  },
+  {
+   "id": "EGXV",
+   "name": "Leconfield",
+   "lat": 53.876,
+   "lon": -0.435
+  },
+  {
+   "id": "EGXW",
+   "name": "Waddington Arpt",
+   "lat": 53.175,
+   "lon": -0.523
+  },
+  {
+   "id": "EGXZ",
+   "name": "Topcliffe",
+   "lat": 54.205,
+   "lon": -1.39
+  },
+  {
+   "id": "EGYD",
+   "name": "Cranwell",
+   "lat": 53.031,
+   "lon": -0.503
+  },
+  {
+   "id": "EGYE",
+   "name": "Barkston Heath",
+   "lat": 52.962,
+   "lon": -0.562
+  },
+  {
+   "id": "EGYH",
+   "name": "Holbeach",
+   "lat": 52.873,
+   "lon": 0.139
+  },
+  {
+   "id": "EGYM",
+   "name": "Marham Arpt",
+   "lat": 52.648,
+   "lon": 0.567
+  },
+  {
+   "id": "EICK",
+   "name": "Cork Arpt",
+   "lat": 51.848,
+   "lon": -8.479
+  },
+  {
+   "id": "EIDL",
+   "name": "Donegal Arpt",
+   "lat": 55.044,
+   "lon": -8.341
+  },
+  {
+   "id": "EIDW",
+   "name": "Dublin Arpt",
+   "lat": 53.422,
+   "lon": -6.298
+  },
+  {
+   "id": "EIME",
+   "name": "Casement Arpt",
+   "lat": 53.306,
+   "lon": -6.442
+  },
+  {
+   "id": "EISG",
+   "name": "Sligo Arpt",
+   "lat": 54.28,
+   "lon": -8.599
+  },
+  {
+   "id": "EIWF",
+   "name": "Waterford Arpt",
+   "lat": 52.187,
+   "lon": -7.087
+  },
+  {
+   "id": "ENSL",
+   "name": "Sleipner A Plat",
+   "lat": 58.367,
+   "lon": 1.907
+  },
+  {
+   "id": "LFAC",
+   "name": "Calais Arpt",
+   "lat": 50.962,
+   "lon": 1.955
+  },
+  {
+   "id": "LFAT",
+   "name": "Le Touquet Arpt",
+   "lat": 50.515,
+   "lon": 1.623
+  },
+  {
+   "id": "LFOE",
+   "name": "Evreux/De LEure",
+   "lat": 49.025,
+   "lon": 1.222
+  },
+  {
+   "id": "LFOH",
+   "name": "Le Havre/Octeville Arpt",
+   "lat": 49.533,
+   "lon": 0.091
+  },
+  {
+   "id": "LFOP",
+   "name": "Rouen/Boos Arpt",
+   "lat": 49.383,
+   "lon": 1.182
+  },
+  {
+   "id": "LFPT",
+   "name": "Pontoise-Cormeilles",
+   "lat": 49.097,
+   "lon": 2.041
+  },
+  {
+   "id": "LFRC",
+   "name": "Cherbourg/Manche Arpt",
+   "lat": 49.65,
+   "lon": -1.47
+  },
+  {
+   "id": "LFRG",
+   "name": "Deauville/Saint Gati",
+   "lat": 49.365,
+   "lon": 0.154
+  },
+  {
+   "id": "LFRK",
+   "name": "Caen/Carpiquet Arpt",
+   "lat": 49.18,
+   "lon": -0.456
+  }
+ ]
+}

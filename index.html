@@ -400,10 +400,10 @@ input[type=range]:disabled{opacity:.5;cursor:default}
       <p>Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10.</p>
       <p>Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more.</p>
       <p>Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths (oktas). When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height.</p>
-      <p>"Observed nearby" shows the latest METARs (real airport observations) from within 100 km. Tap a report to see it in full. The glidebrief repo's METAR relay collects them from aviationweather.gov every 10 minutes. Their cloud heights are above each reporting airport, not your airfield.</p>
-      <p>"Flights today" comes from the OGN FlightBook, collected by the same relay, so it only includes FLARM/OGN-tracked aircraft. Glider flights behind a tug count as aerotows and the rest as winch launches. Launch heights are measured at the top of each winch launch when the launch logger is running on the droplet. Until then, they're each flight's highest point.</p>
+      <p>"Observed nearby" shows the latest METARs (real airport observations) from the nearest airports within 100 km, fetched live from VATSIM's METAR feed, with MET Norway and then the glidebrief repo's relay as backups. Tap a report to see it in full. Their cloud heights are above each reporting airport, not your airfield.</p>
+      <p>"Flights today" comes live from the OGN FlightBook (with the relay's copy as a backup), so it only includes FLARM/OGN-tracked aircraft. Glider flights behind a tug count as aerotows and the rest as winch launches. Launch heights are measured at the top of each winch launch when the launch logger is running on the droplet. Until then, they're each flight's highest point.</p>
       <p>Imagery © Esri. Runways come from OpenStreetMap, stored with the app so the numbers show even when OpenStreetMap is busy.</p>
-      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.7</span></p>
+      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.8</span></p>
     </div>
   </section>
 </div>
@@ -462,9 +462,9 @@ const GLIDERS=[
  ["Astir CS",32],["Discus",36],["LS4",37],["ASW 20",35],["DG-1000 (20 m)",37],["Other glider",null]
 ];
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-// Latest METARs, published by the repo's METAR relay (.github/workflows/metar.yml) to the "data" branch
+// Backup copies published by the repo's relay (.github/workflows/metar.yml) to the "data" branch, used when
+// the live sources can't be reached: the latest UK METARs, and today's OGN FlightBook log
 const OBS_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/data/metar.json';
-// Today's OGN FlightBook log(s), published by the same relay
 const FL_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/data/flights.json';
 // Measured launch heights from the launch logger on the droplet (droplet/launchlog.py), via the relay
 const LAUNCH_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/data/launches.json';
@@ -798,7 +798,7 @@ function parseMetar(raw){
     if(/^(RMK|TEMPO|BECMG|NOSIG)$/.test(s)) break;
     if((m=s.match(/^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$/))){
       const f=m[4]==='MPS'?1.944:1; o.wd=m[1]; o.ws=r(+m[2]*f); o.wg=m[3]?r(+m[3]*f):null; continue; }
-    if(/^(CAVOK|NSC|NCD|SKC|CLR|(FEW|SCT|BKN|OVC)(\d{3}|\/{3})(CB|TCU|\/{3})?|VV(\d{3}|\/{3}))$/.test(s)&&!o.code) o.code=s; // first (lowest) cloud group, as reported
+    if(/^(CAVOK|NSC|NCD|SKC|CLR|(FEW|SCT|BKN|OVC)(\d{3}|\/{3})(CB|TCU|\/{3})?|VV(\d{3}|\/{3}))$/.test(s)&&!o.code) o.code=s.replace(/\/{3}$/,''); // first (lowest) cloud group, as reported
     if(s==='CAVOK'){ o.note='CAVOK: no cloud below 5,000 ft'; continue; }
     if(s==='NSC'){ o.note='No significant cloud'; continue; }
     if(s==='NCD'){ o.note='No cloud detected (automatic)'; continue; }
@@ -820,15 +820,87 @@ function distKm(la1,lo1,la2,lo2){
 }
 const compass=b=>['N','NE','E','SE','S','SW','W','NW'][Math.round(b/45)%8];
 const hhmm=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
-const stName=s=>String(s.name||'').split(',')[0].replace(/\s+(Arpt|Airport|Aerodrome)$/i,'').trim()||String(s.id||'?');
+const stName=s=>String(s.name||'').split(',')[0].replace(/\s+(Intl\.?|International)(?=\s+(Arpt|Airport)$|$)/i,'').replace(/\s+(Arpt|Airport|Aerodrome)$/i,'').trim()||String(s.id||'?');
 
-async function loadObs(){
+// METAR stations around the UK (code, name, position), stored with the app by tools/fetch_stations.py,
+// with a copy kept on this device
+const ST_URL='stations.json';
+const stationList=(async()=>{
   try{
-    const res=await fetch(OBS_URL+'?t='+Math.floor(Date.now()/60000),{cache:'no-store'});
-    if(res.status===404){ state.obs=null; state.obsErr='No observations yet. They appear once the METAR relay has run.'; }
-    else if(!res.ok) throw new Error('status '+res.status);
-    else { state.obs=await res.json(); state.obsErr=''; }
-  }catch(e){ if(!state.obs) state.obsErr='Observations unavailable right now. Will retry.'; }
+    const res=await fetch(ST_URL);
+    if(res.ok){ const j=await res.json(); if(j&&Array.isArray(j.stations)&&j.stations.length){ store.set('gb.st',JSON.stringify(j.stations)); return j.stations; } }
+  }catch(e){ /* use the copy on this device */ }
+  try{ const a=JSON.parse(store.get('gb.st')||'null'); if(Array.isArray(a)&&a.length) return a; }catch(e){}
+  return null;
+})();
+// When a METAR was issued (its ddhhmmZ group), in ms. A day number ahead of today is from last month.
+function metarTime(raw,now=Date.now()){
+  const m=String(raw).match(/\b(\d{2})(\d{2})(\d{2})Z\b/); if(!m) return NaN;
+  const d=new Date(now), day=+m[1], hh=+m[2], mi=+m[3];
+  if(day<1||day>31||hh>23||mi>59) return NaN;
+  let t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),day,hh,mi);
+  if(t>now+6*3600e3) t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-1,day,hh,mi);
+  return t;
+}
+// Live METARs, read straight from the browser. metar.vatsim.net answers for several stations at once;
+// MET Norway's METAR service is the backup (one station per request, the last day's reports).
+async function vatsimMetars(ids){
+  const res=await fetch('https://metar.vatsim.net/metar.php?id='+ids.join(','),{cache:'no-store'});
+  if(!res.ok) throw new Error('status '+res.status);
+  const out={};
+  for(const line of (await res.text()).split(/\r?\n/)){ const raw=line.trim(), id=raw.split(' ')[0]; if(ids.includes(id)) out[id]=raw; }
+  return out;
+}
+async function metnoMetars(ids){
+  const out={};
+  await Promise.all(ids.map(async id=>{
+    try{
+      const res=await fetch('https://api.met.no/weatherapi/tafmetar/1.0/metar.txt?icao='+id);
+      if(!res.ok) return;
+      let best='', bt=-Infinity;
+      for(const part of (await res.text()).split('=')){
+        const raw=part.replace(/\s+/g,' ').trim(), t=metarTime(raw);
+        if(raw.startsWith(id+' ')&&t>bt){ best=raw; bt=t; }
+      }
+      if(best) out[id]=best;
+    }catch(e){ /* just this station */ }
+  }));
+  return out;
+}
+async function relayObs(){
+  const res=await fetch(OBS_URL+'?t='+Math.floor(Date.now()/60000),{cache:'no-store'});
+  if(res.status===404) return null;
+  if(!res.ok) throw new Error('status '+res.status);
+  const d=await res.json(); if(d) d.source='relay';
+  return d;
+}
+// The latest METARs from the stations nearest this airfield, fetched live
+async function liveObs(f){
+  let st=await stationList;
+  if(!st){ const d=await relayObs().catch(()=>null); st=d&&Array.isArray(d.obs)?d.obs:null; } // positions from the relay's copy
+  if(!st) return null;
+  const near=st.filter(x=>/^[A-Z0-9]{4}$/.test(x.id)).map(x=>({s:x,km:distKm(f[1],f[2],+x.lat,+x.lon)}))
+    .filter(x=>isFinite(x.km)).sort((a,b)=>a.km-b.km);
+  const ask=near.filter((x,k)=>x.km<=100||k<3).slice(0,12); // up to 12 within 100 km (some won't be reporting), or the nearest 3
+  if(!ask.length) return null;
+  const ids=ask.map(x=>x.s.id);
+  let raws={}, source='vatsim';
+  try{ raws=await vatsimMetars(ids); }catch(e){ raws={}; }
+  if(!Object.keys(raws).length){ source='metno'; raws=await metnoMetars(ids.slice(0,5)); }
+  const now=Date.now();
+  const obs=ask.filter(x=>raws[x.s.id]).map(x=>({id:x.s.id,name:x.s.name,lat:+x.s.lat,lon:+x.s.lon,
+    t:Math.round(metarTime(raws[x.s.id],now)/1000),raw:raws[x.s.id]})).filter(o=>isFinite(o.t));
+  return obs.length?{fetched:new Date(now).toISOString(),source,obs}:null;
+}
+async function loadObs(){
+  const f=FIELDS[state.fieldIdx];
+  let d=await liveObs(f).catch(()=>null), err='';
+  if(!d){
+    try{ d=await relayObs(); if(!d) err='No observations available right now. Will retry.'; }
+    catch(e){ err='Observations unavailable right now. Will retry.'; }
+  }
+  if(FIELDS[state.fieldIdx]!==f) return; // the airfield changed meanwhile
+  if(d){ state.obs=d; state.obsErr=''; } else if(!state.obs) state.obsErr=err; // a failed refresh keeps the last reports
   renderObs();
 }
 function renderObs(){
@@ -855,9 +927,11 @@ function renderObs(){
       `<div class="obd"><div class="om">${r(x.km)} km ${x.dir} · ${hhmm(x.at)}, ${mins} min ago</div>`+
       `<div class="obc">${esc(cloudText(o))}</div><div class="ows">${esc([wind,temp].filter(Boolean).join(' · '))}</div>`+
       `<div class="raw">${esc(x.s.raw)}</div></div></details>`;
-  }).join(''):'<div class="pad sub">No reports from the last 3 hours near this airfield.</div>';
+  }).join(''):`<div class="pad sub">${d.source==='relay'?'No current reports: the live METAR feeds can\'t be reached and the backup copy is out of date.':'No reports from the last 3 hours near this airfield.'}</div>`;
   const fAt=Date.parse(d.fetched);
-  up.textContent=isFinite(fAt)?`Reports collected ${hhmm(fAt)}`+(now-fAt>45*60e3?'. The relay is running late.':''):'';
+  up.textContent=!isFinite(fAt)?'':d.source==='relay'
+    ? `Live METARs unavailable, so this is the relay's copy from ${hhmm(fAt)}`+(now-fAt>45*60e3?' (out of date).':'.')
+    : `Fetched live at ${hhmm(fAt)} from ${d.source==='metno'?'MET Norway':'VATSIM'}.`;
 }
 
 // ---------- Flight log (OGN FlightBook) ----------
@@ -893,15 +967,28 @@ const fmtDur=s=>{ s=Math.round(Number(s)||0); const h=Math.floor(s/3600), m=Math
 const fmtDay=day=>{ const t=Date.parse(day+'T12:00:00Z'); return isFinite(t)
   ? new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/London'}) : day; };
 
+// Today's OGN FlightBook log, fetched live (FlightBook lets browsers read it); the relay's copy is the backup
 async function loadFlights(){
+  const f=FIELDS[state.fieldIdx], code=f[3];
   const get=async url=>{ const res=await fetch(url+'?t='+Math.floor(Date.now()/60000),{cache:'no-store'});
     if(res.status===404) return null; if(!res.ok) throw new Error('status '+res.status); return res.json(); };
-  try{
-    const fl=await get(FL_URL);
-    if(fl===null){ state.fl=null; state.flErr='The flight log appears once the relay has run.'; }
-    else { state.fl=fl; state.flErr=''; }
-  }catch(e){ if(!state.fl) state.flErr='Flight log unavailable right now. Will retry.'; }
+  let d=null, err='';
+  if(code){
+    const day=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/London'});
+    try{
+      const res=await fetch(`https://flightbook.glidernet.org/api/logbook/${encodeURIComponent(code)}/${day}`,{cache:'no-store'});
+      if(!res.ok) throw new Error('status '+res.status);
+      const log=await res.json();
+      if(!log||!Array.isArray(log.flights)||!Array.isArray(log.devices)) throw new Error('unexpected reply');
+      d={fetched:new Date().toISOString(),date:day,source:'flightbook',logs:{[code]:log}};
+    }catch(e){
+      try{ d=await get(FL_URL); if(d) d.source='relay'; else err='The flight log is unavailable right now. Will retry.'; }
+      catch(e2){ err='Flight log unavailable right now. Will retry.'; }
+    }
+  }
   try{ const l=await get(LAUNCH_URL); if(l!==null) state.launches=l; }catch(e){ /* keep the last copy */ }
+  if(FIELDS[state.fieldIdx]!==f) return;
+  if(d){ state.fl=d; state.flErr=''; } else if(!state.fl) state.flErr=err;
   renderFlights();
 }
 function renderFlights(){
@@ -931,7 +1018,7 @@ function renderFlights(){
       ?`Launch height is measured at the top of each winch launch (${s.nMeasured} of ${nf} launch${nf===1?'':'es'}).`
       :`Launch height is each winch flight's highest point above the airfield, so it reads high if a flight soared.`)+
     (excl?` The average leaves out ${excl} flight${excl===1?'':'s'} under 3 minutes (probably launch failures).`:''):'')+
-    (isFinite(fAt)?` Log collected ${hhmm(fAt)}.`:'');
+    (isFinite(fAt)?(d.source==='relay'?` Log from the relay's copy at ${hhmm(fAt)}.`:` Log fetched live at ${hhmm(fAt)}.`):'');
 }
 
 // "Updated 4 min ago" on the Flying conditions card
@@ -961,8 +1048,8 @@ async function selectField(idx){
   state.fieldIdx=idx; const f=FIELDS[idx];
   state.rwys=[]; rwyLayer.clearLayers(); state.fetchedAt=0;
   $('mapt').textContent=f[0];
-  renderObs(); // nearest reports for the new airfield
-  renderFlights();
+  state.obs=null; state.obsErr=''; renderObs(); loadObs(); // reports from the new airfield's nearest stations
+  renderFlights(); loadFlights();
   map.setView([f[1],f[2]],15);
   $('upd').textContent='Loading…';
   const [rwys]=await Promise.all([loadRunways(f),refreshWx()]);
@@ -1015,8 +1102,6 @@ $('metchip').addEventListener('click',()=>jump($('obscard')));
 addEventListener('scroll',spy,{passive:true}); addEventListener('resize',spy);
 
 selectField(0);
-loadObs();
-loadFlights();
 }
 </script>
 </body>
