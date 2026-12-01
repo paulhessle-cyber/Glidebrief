@@ -1,5 +1,5 @@
 {
- "fetched": "2026-12-01T20:52:01Z",
+ "fetched": "2026-12-01T20:54:41Z",
  "source": "aviationweather.gov (station catalogue)",
  "stations": [
   {
@@ -27,12 +27,6 @@
    "lon": -1.758
   },
   {
-   "id": "EGBE",
-   "name": "Coventry Arpt",
-   "lat": 52.37,
-   "lon": -1.48
-  },
-  {
    "id": "EGBJ",
    "name": "Gloucestershire Arpt",
    "lat": 51.892,
@@ -51,52 +45,16 @@
    "lon": -4.34
   },
   {
-   "id": "EGCN",
-   "name": "Doncaster/Robin Hood",
-   "lat": 53.475,
-   "lon": -1.004
-  },
-  {
-   "id": "EGDB",
-   "name": "Plymouth",
-   "lat": 50.355,
-   "lon": -4.121
-  },
-  {
-   "id": "EGDC",
-   "name": "Chivenor",
-   "lat": 51.089,
-   "lon": -4.149
-  },
-  {
-   "id": "EGDL",
-   "name": "Lyneham",
-   "lat": 51.503,
-   "lon": -1.992
-  },
-  {
    "id": "EGDM",
    "name": "Boscombe Down",
    "lat": 51.153,
    "lon": -1.75
   },
   {
-   "id": "EGDP",
-   "name": "Portland",
-   "lat": 50.568,
-   "lon": -2.45
-  },
-  {
    "id": "EGDR",
    "name": "Culdrose )",
    "lat": 50.084,
    "lon": -5.257
-  },
-  {
-   "id": "EGDX",
-   "name": "St Athan",
-   "lat": 51.406,
-   "lon": -3.435
   },
   {
    "id": "EGDY",
@@ -123,12 +81,6 @@
    "lon": -3.343
   },
   {
-   "id": "EGFH",
-   "name": "Swansea Arpt",
-   "lat": 51.605,
-   "lon": -4.068
-  },
-  {
    "id": "EGGD",
    "name": "Bristol Intl",
    "lat": 51.383,
@@ -153,12 +105,6 @@
    "lon": -5.671
   },
   {
-   "id": "EGHD",
-   "name": "Plymouth/City Arpt",
-   "lat": 50.423,
-   "lon": -4.11
-  },
-  {
    "id": "EGHE",
    "name": "Scilly Isles/St Marys Arpt",
    "lat": 49.914,
@@ -175,12 +121,6 @@
    "name": "Southampton Intl",
    "lat": 50.944,
    "lon": -1.358
-  },
-  {
-   "id": "EGHK",
-   "name": "Penzance",
-   "lat": 50.129,
-   "lon": -5.518
   },
   {
    "id": "EGHQ",
@@ -255,18 +195,6 @@
    "lon": 0.939
   },
   {
-   "id": "EGMH",
-   "name": "Manston/Kent Intl",
-   "lat": 51.346,
-   "lon": 1.335
-  },
-  {
-   "id": "EGNC",
-   "name": "Carlisle Arpt",
-   "lat": 54.94,
-   "lon": -2.805
-  },
-  {
    "id": "EGNH",
    "name": "Blackpool Arpt",
    "lat": 53.774,
@@ -277,12 +205,6 @@
    "name": "Humberside Intl",
    "lat": 53.58,
    "lon": -0.341
-  },
-  {
-   "id": "EGNL",
-   "name": "Walney Island",
-   "lat": 54.125,
-   "lon": -3.258
   },
   {
    "id": "EGNM",
@@ -327,12 +249,6 @@
    "lon": -1.333
   },
   {
-   "id": "EGOD",
-   "name": "Llanbedr Arpt",
-   "lat": 52.803,
-   "lon": -4.124
-  },
-  {
    "id": "EGOM",
    "name": "Spadeadam",
    "lat": 55.05,
@@ -361,12 +277,6 @@
    "name": "Woodvale",
    "lat": 53.582,
    "lon": -3.055
-  },
-  {
-   "id": "EGOY",
-   "name": "West Freugh",
-   "lat": 54.859,
-   "lon": -4.935
   },
   {
    "id": "EGPA",
@@ -429,12 +339,6 @@
    "lon": -7.364
   },
   {
-   "id": "EGPM",
-   "name": "Scatsta Arpt",
-   "lat": 60.433,
-   "lon": -1.296
-  },
-  {
    "id": "EGPN",
    "name": "Dundee Arpt",
    "lat": 56.453,
@@ -447,34 +351,16 @@
    "lon": -6.329
   },
   {
-   "id": "EGPT",
-   "name": "Perth Arpt",
-   "lat": 56.437,
-   "lon": -3.375
-  },
-  {
    "id": "EGPU",
    "name": "Tiree Island Arpt",
    "lat": 56.499,
    "lon": -6.872
   },
   {
-   "id": "EGPW",
-   "name": "Unst Island",
-   "lat": 60.748,
-   "lon": -0.856
-  },
-  {
    "id": "EGQA",
    "name": "Tain Range",
    "lat": 57.825,
    "lon": -3.955
-  },
-  {
-   "id": "EGQJ",
-   "name": "Machrihanish",
-   "lat": 55.441,
-   "lon": -5.697
   },
   {
    "id": "EGQK",
@@ -501,28 +387,10 @@
    "lon": -3.324
   },
   {
-   "id": "EGRB",
-   "name": "London Weather",
-   "lat": 51.5,
-   "lon": -0.117
-  },
-  {
-   "id": "EGRR",
-   "name": "Exeter/Bracknell",
-   "lat": 50.727,
-   "lon": -3.475
-  },
-  {
    "id": "EGSC",
    "name": "Cambridge Arpt",
    "lat": 52.205,
    "lon": 0.175
-  },
-  {
-   "id": "EGSD",
-   "name": "Great Yarmouth/N Den",
-   "lat": 52.634,
-   "lon": 1.723
   },
   {
    "id": "EGSH",
@@ -555,12 +423,6 @@
    "lon": -3.406
   },
   {
-   "id": "EGTG",
-   "name": "Filton Arpt",
-   "lat": 51.519,
-   "lon": -2.591
-  },
-  {
    "id": "EGTK",
    "name": "Oxford Arpt",
    "lat": 51.838,
@@ -573,28 +435,10 @@
    "lon": -1.099
   },
   {
-   "id": "EGUC",
-   "name": "Aberporth",
-   "lat": 52.133,
-   "lon": -4.567
-  },
-  {
-   "id": "EGUF",
-   "name": "Farnborough",
-   "lat": 51.28,
-   "lon": -0.773
-  },
-  {
    "id": "EGUL",
    "name": "Lakenheath",
    "lat": 52.409,
    "lon": 0.561
-  },
-  {
-   "id": "EGUM",
-   "name": "Manston",
-   "lat": 51.346,
-   "lon": 1.335
   },
   {
    "id": "EGUN",
@@ -603,40 +447,16 @@
    "lon": 0.486
   },
   {
-   "id": "EGUO",
-   "name": "Colerne",
-   "lat": 51.439,
-   "lon": -2.286
-  },
-  {
    "id": "EGUW",
    "name": "Wattisham",
    "lat": 52.124,
    "lon": 0.957
   },
   {
-   "id": "EGUY",
-   "name": "Wyton",
-   "lat": 52.357,
-   "lon": -0.108
-  },
-  {
    "id": "EGVA",
    "name": "Fairford",
    "lat": 51.682,
    "lon": -1.79
-  },
-  {
-   "id": "EGVG",
-   "name": "Woodbridge",
-   "lat": 52.09,
-   "lon": 1.406
-  },
-  {
-   "id": "EGVI",
-   "name": "Greenham Common",
-   "lat": 51.383,
-   "lon": -1.283
   },
   {
    "id": "EGVN",
@@ -669,58 +489,16 @@
    "lon": -0.417
   },
   {
-   "id": "EGWZ",
-   "name": "Alconbury",
-   "lat": 52.374,
-   "lon": -0.22
-  },
-  {
    "id": "EGXC",
    "name": "Coningsby",
    "lat": 53.094,
    "lon": -0.173
   },
   {
-   "id": "EGXD",
-   "name": "Dishforth",
-   "lat": 54.135,
-   "lon": -1.414
-  },
-  {
    "id": "EGXE",
    "name": "Leeming",
    "lat": 54.297,
    "lon": -1.533
-  },
-  {
-   "id": "EGXG",
-   "name": "Church Fenton",
-   "lat": 53.836,
-   "lon": -1.199
-  },
-  {
-   "id": "EGXH",
-   "name": "Honington",
-   "lat": 52.343,
-   "lon": 0.773
-  },
-  {
-   "id": "EGXJ",
-   "name": "Cottesmore",
-   "lat": 52.727,
-   "lon": -0.656
-  },
-  {
-   "id": "EGXN",
-   "name": "Newton",
-   "lat": 52.966,
-   "lon": -0.989
-  },
-  {
-   "id": "EGXP",
-   "name": "Scampton",
-   "lat": 53.307,
-   "lon": -0.548
   },
   {
    "id": "EGXS",
@@ -733,12 +511,6 @@
    "name": "Wittering Arpt",
    "lat": 52.611,
    "lon": -0.461
-  },
-  {
-   "id": "EGXU",
-   "name": "Linton-On-Ouse",
-   "lat": 54.045,
-   "lon": -1.251
   },
   {
    "id": "EGXV",
@@ -783,12 +555,6 @@
    "lon": 0.567
   },
   {
-   "id": "EGYW",
-   "name": "Wainfleet",
-   "lat": 53.088,
-   "lon": 0.271
-  },
-  {
    "id": "EICK",
    "name": "Cork Arpt",
    "lat": 51.848,
@@ -825,12 +591,6 @@
    "lon": -7.087
   },
   {
-   "id": "ENFR",
-   "name": "Frigg",
-   "lat": 59.933,
-   "lon": 2.0
-  },
-  {
    "id": "ENSL",
    "name": "Sleipner A Plat",
    "lat": 58.367,
@@ -861,22 +621,10 @@
    "lon": 0.091
   },
   {
-   "id": "LFOI",
-   "name": "Abbeville",
-   "lat": 50.136,
-   "lon": 1.834
-  },
-  {
    "id": "LFOP",
    "name": "Rouen/Boos Arpt",
    "lat": 49.383,
    "lon": 1.182
-  },
-  {
-   "id": "LFOS",
-   "name": "Vittefleur/St Vale",
-   "lat": 49.836,
-   "lon": 0.655
   },
   {
    "id": "LFPT",
