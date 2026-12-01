@@ -4,7 +4,8 @@ and fetch their latest METARs directly.
 
 Reads aviationweather.gov's full station catalogue (falling back to its station search, then
 to the stations that issued a METAR in the last 3 days), keeps the METAR stations in and around
-the UK, and prints stations.json:
+the UK that have issued a METAR in the last 4 days (the catalogue still lists closed airfields
+such as Church Fenton), and prints stations.json:
 
   {"fetched": "...", "source": "...",
    "stations": [{"id": "EGNJ", "name": "Humberside Intl", "lat": 53.5744, "lon": -0.3508}, ...]}
@@ -88,6 +89,18 @@ def norm(rec):
     return str(sid).strip().upper(), name, lat, lon, types
 
 
+def reporting(ids):
+    """The stations among ids that issued a METAR in the last 4 days, or None if that can't be checked."""
+    seen = set()
+    for k in range(0, len(ids), 25):
+        batch = ",".join(ids[k:k + 25])
+        data = get(f"https://aviationweather.gov/api/data/metar?ids={batch}&format=json&hours=96")
+        if data is None:
+            return None
+        seen.update(str(o.get("icaoId", "")).upper() for o in data if isinstance(o, dict))
+    return seen
+
+
 def main():
     stations, used = {}, []
     for label, url in SOURCES:
@@ -119,6 +132,13 @@ def main():
         missing = [s for s in MUST_HAVE if s not in stations]
         if len(stations) >= 60 and not missing:
             break  # complete enough
+    live = reporting(sorted(stations))
+    if live is not None and len(live) >= 30:
+        gone = sorted(set(stations) - live)
+        note(f"left out {len(gone)} stations with no METAR in 4 days: {' '.join(gone)}"[:900])
+        stations = {k: v for k, v in stations.items() if k in live}
+    else:
+        note("couldn't check which stations are reporting; keeping them all")
     out = sorted(stations.values(), key=lambda s: s["id"])
     missing = [s for s in MUST_HAVE if s not in stations]
     if missing:
