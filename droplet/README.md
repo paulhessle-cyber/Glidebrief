@@ -42,3 +42,38 @@ picks it up.
 - Take-off is logged when a glider reaches 50 km/h within 2.5 km of the airfield.
   Only launches it sees from the ground run onwards are measured.
 - Tests: `python3 -m unittest test_launchlog.py` (no network needed).
+
+# Keeping the relay running
+
+The relay (`.github/workflows/metar.yml`) is meant to run every 10 minutes. GitHub's
+scheduler only manages about one run a day for this repo, though, so the NOTAMs, launch
+heights and backup copies it publishes can be many hours old. A cron job can start it
+every 15 minutes instead, through GitHub's API. Either way takes about 5 minutes.
+
+**1. Make a token that can only start this repo's workflows.** On GitHub:
+**Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+Generate new token**.
+- Repository access: **Only select repositories → Glidebrief**.
+- Permissions: **Actions → Read and write**. Nothing else.
+- Expiry: up to a year. Set yourself a reminder to renew it.
+
+Copy the token.
+
+**2a. Run it from the droplet** (over SSH):
+
+```sh
+umask 077; nano ~/.glidebrief-token    # paste the token on one line, then save
+crontab -e                            # and add this line:
+*/15 * * * * curl -fsS -X POST -H "Authorization: Bearer $(cat $HOME/.glidebrief-token)" -H "Accept: application/vnd.github+json" https://api.github.com/repos/paulhessle-cyber/Glidebrief/actions/workflows/metar.yml/dispatches -d '{"ref":"main"}'
+```
+
+**2b. Or use [cron-job.org](https://cron-job.org)** (free, no SSH). Create a cron job:
+- URL: `https://api.github.com/repos/paulhessle-cyber/Glidebrief/actions/workflows/metar.yml/dispatches`
+- Schedule: every 15 minutes.
+- Under Advanced:
+  - Request method: **POST**.
+  - Headers: `Authorization: Bearer <your token>` and `Accept: application/vnd.github+json`.
+  - Request body: `{"ref":"main"}`.
+
+The relay's runs then show up under the repo's **Actions** tab every 15 minutes. It still
+fetches NOTAMs from NATS no more than every 25 minutes, since NATS regenerates them hourly.

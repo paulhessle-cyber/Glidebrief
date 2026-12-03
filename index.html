@@ -164,6 +164,22 @@ input[type=range]:disabled{opacity:.5;cursor:default}
 .fine{font-size:12px;line-height:1.45;color:var(--mute);margin-top:8px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
+/* NOTAM rows */
+.nt+.nt,.ntl{border-top:1px solid var(--line)}
+.nt summary,.ntl>summary{list-style:none;cursor:pointer}
+.nt summary::-webkit-details-marker,.ntl>summary::-webkit-details-marker{display:none}
+.nt summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:10px 12px 10px 14px}
+.ntk{display:flex;align-items:center;gap:5px;font-size:15.5px;font-weight:700}
+.ntk .chv,.ntl>summary .chv{width:13px;height:13px;stroke-width:2.4;color:var(--mute);transition:transform .2s}
+.nt[open] .ntk .chv,.ntl[open]>summary .chv{transform:rotate(180deg)}
+.ntd{font-size:13.5px;color:var(--mute);white-space:nowrap;align-self:center}
+.nth{grid-column:1/-1;font-size:13.5px;color:var(--mute)}
+.ntnow{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:#c2410c;border-radius:999px;padding:1px 7px;margin-right:6px;vertical-align:1px}
+.ntb{padding:0 14px 12px;font-size:13px;color:var(--mute)}
+.nte{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.45;color:var(--ink);margin:0 0 6px}
+.ntl>summary{display:flex;align-items:center;gap:5px;padding:10px 14px;font-size:14px;font-weight:600;color:var(--mute)}
+.ntl .nt{border-top:1px solid var(--line)}
+.foot.warn{color:var(--warn)}
 /* METAR rows */
 .ob+.ob{border-top:1px solid var(--line)}
 .ob summary{display:grid;grid-template-columns:minmax(0,1fr) 92px 36px minmax(62px,auto);gap:7px;align-items:center;padding:9px 12px 9px 14px;
@@ -280,6 +296,7 @@ input[type=range]:disabled{opacity:.5;cursor:default}
  <symbol id="i-runway" viewBox="0 0 24 24"><path d="M9.2 3.5 5.2 20.5M14.8 3.5l4 17M12 4.5v2.6M12 10.2v3.2M12 16.6v3.4"/></symbol>
  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.6 11.2 12 3.8l8.4 7.4"/><path d="M5.8 9.6v9.7c0 .7.5 1.2 1.2 1.2h3.4v-5.6h3.2v5.6H17c.7 0 1.2-.5 1.2-1.2V9.6"/></symbol>
  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 10.8v5.8"/><path d="M12 7.4v.2" stroke-width="2.8"/></symbol>
+ <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 4.6 2.9 17.8c-.75 1.35.2 3 1.75 3h14.7c1.55 0 2.5-1.65 1.75-3L13.7 4.6c-.75-1.35-2.65-1.35-3.4 0z"/><path d="M12 9.5v4.6"/><path d="M12 17.3v.2" stroke-width="2.6"/></symbol>
  <symbol id="i-glider" viewBox="0 0 24 24"><path d="M1.9 7.4 22.2 16.8"/><path fill="currentColor" stroke="none" d="M4.3 13.4c.3-1.5 1.9-2.3 3.9-2.4 2.6-.1 4.6.2 6.3.6l5.4.6.2 1.2-6 .4c-2.7.2-5.2.5-7 .3-1.6-.1-2.6-.4-2.8-.7z"/><path fill="currentColor" stroke="none" d="M18.3 12.6l.9-4.6h1.4l.3 4.8z"/><path d="M17.1 7.7l5 .5" stroke-width="1.5"/></symbol>
 </svg>
 
@@ -310,6 +327,7 @@ input[type=range]:disabled{opacity:.5;cursor:default}
       </div>
       <div class="chips">
         <button class="chip" id="metchip" type="button"><svg class="i"><use href="#i-ant"/></svg><span id="metc">METAR…</span></button>
+        <button class="chip" id="ntchip" type="button"><svg class="i"><use href="#i-warn"/></svg><span id="ntc">NOTAMs…</span></button>
         <span class="chip"><svg class="i"><use href="#i-clock"/></svg><span id="upd">Loading…</span></span>
       </div>
       <div class="slider">
@@ -338,6 +356,13 @@ input[type=range]:disabled{opacity:.5;cursor:default}
       <div class="ch"><span class="ib"><svg class="i"><use href="#i-cloud"/></svg></span><h2>Observed nearby · METAR</h2></div>
       <div class="panel" id="obs"><div class="pad sub">Loading observations…</div></div>
       <div class="foot" id="obsupd"></div>
+    </div>
+
+    <div class="glass card sec" id="notamcard">
+      <div class="ch"><span class="ib"><svg class="i"><use href="#i-warn"/></svg></span><h2>Local NOTAMs</h2></div>
+      <div class="sub" id="ntsub" style="margin:-4px 2px 10px"></div>
+      <div class="panel" id="notams"><div class="pad sub">Loading NOTAMs…</div></div>
+      <div class="foot" id="ntupd"></div>
     </div>
 
     <div class="glass card">
@@ -402,9 +427,10 @@ input[type=range]:disabled{opacity:.5;cursor:default}
       <p>Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more.</p>
       <p>Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths (oktas). When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height.</p>
       <p>"Observed nearby" shows the latest METARs (real airport observations) from the nearest airports within 100 km, fetched live from VATSIM's METAR feed, with MET Norway and then the glidebrief repo's relay as backups. Tap a report to see it in full. Their cloud heights are above each reporting airport, not your airfield.</p>
+      <p>"Local NOTAMs" lists the UK NOTAMs whose area comes within 20 nm of the airfield, for the rest of today (or tomorrow, after sunset), with later ones this week underneath. They come from NATS's full UK pre-flight bulletin, its hourly contingency briefing file, via the glidebrief relay. Runway, lighting, navaid and frequency NOTAMs are left out, as are IFR-only ones and anything covering 100 nm or more. Times are UK time, except schedules, which are UTC as published. This is a convenience, not a briefing: check the NATS AIS briefing (or your usual briefing tool) before you fly.</p>
       <p>"Flights today" comes live from the OGN FlightBook (with the relay's copy as a backup), so it only includes FLARM/OGN-tracked aircraft. Glider flights behind a tug count as aerotows and the rest as winch launches. Launch heights are measured at the top of each winch launch when the launch logger is running on the droplet. Until then, they're each flight's highest point.</p>
       <p>Imagery © Esri. Runways come from OpenStreetMap, stored with the app so the numbers show even when OpenStreetMap is busy.</p>
-      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v1.9</span></p>
+      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v2.0</span></p>
     </div>
   </section>
 </div>
@@ -469,6 +495,9 @@ const OBS_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/dat
 const FL_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/data/flights.json';
 // Measured launch heights from the launch logger on the droplet (droplet/launchlog.py), via the relay
 const LAUNCH_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/data/launches.json';
+// UK NOTAMs near our airfields, from the NATS full UK PIB, published by the relay (tools/notams.py)
+const NOTAM_URL='https://raw.githubusercontent.com/paulhessle-cyber/Glidebrief/data/notams.json';
+const NOTAM_NM=20; // list NOTAMs whose area comes within this many nautical miles of the airfield
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r=Math.round, d2r=Math.PI/180;
@@ -487,7 +516,7 @@ $('glider').innerHTML=GLIDERS.map((g,i)=>`<option value="${i}">${esc(g[0])}</opt
   $('vs').value=GLIDERS[gi][1]!=null?GLIDERS[gi][1]:(savedVs>0?savedVs:'');
 }
 
-let state={wx:null,rwys:[],positions:[],fetchedAt:0,fieldIdx:0,obs:null,obsErr:'',fl:null,flErr:'',launches:null};
+let state={wx:null,rwys:[],positions:[],fetchedAt:0,fieldIdx:0,obs:null,obsErr:'',fl:null,flErr:'',launches:null,notams:null,ntErr:''};
 const rwyCache={};
 
 // ---------- Map ----------
@@ -1022,6 +1051,87 @@ function renderFlights(){
     (isFinite(fAt)?(d.source==='relay'?` Log from the relay's copy at ${hhmm(fAt)}.`:` Log fetched live at ${hhmm(fAt)}.`):'');
 }
 
+// ---------- Local NOTAMs ----------
+async function loadNotams(){
+  try{
+    const res=await fetch(NOTAM_URL+'?t='+Math.floor(Date.now()/60000),{cache:'no-store'});
+    if(res.status===404){ if(!state.notams) state.ntErr='NOTAMs appear here once the relay has run.'; }
+    else if(!res.ok) throw new Error('status '+res.status);
+    else { const j=await res.json(); if(!j||!Array.isArray(j.notams)) throw new Error('unexpected file'); state.notams=j; state.ntErr=''; }
+  }catch(e){ if(!state.notams) state.ntErr='NOTAMs unavailable right now. Will retry.'; }
+  renderNotams();
+}
+// What a NOTAM is about, from its text, then its Q-code. Airspace designations come first.
+const NOTAM_KINDS=[
+  [/\bRESTRICTED AREA\b|\bRA\(T\)/,'Restricted area'],[/\bPROHIBITED AREA\b/,'Prohibited area'],
+  [/\bDANGER AREA\b|\bTDA\b/,'Danger area'],[/\bROYAL\b|\bPURPLE AIRSPACE\b/,'Royal flight'],
+  [/\bRED ARROWS\b/,'Red Arrows'],[/\bUAS\b|\bUNMANNED\b|\bDRONES?\b|\bBVLOS\b|\bRPAS\b/,'Drones'],
+  [/\bMODEL (ACFT|AIRCRAFT|FLYING|ROCKET)/,'Model flying'],[/\bFIREWORK/,'Fireworks'],[/\bLASER/,'Lasers'],
+  [/\bSEARCHLIGHT/,'Searchlights'],[/\bKITE/,'Kites'],[/\bBALLOON/,'Balloons'],
+  [/\bPARACHUT|\bPJE\b|\bPARADROP/,'Parachuting'],[/\bPARAGLID|\bHANG GLID|\bPARAMOTOR/,'Paragliding'],
+  [/\bGLIDER|\bGLIDING|\bWINCH LAUNCH/,'Gliding'],[/\b(AIR|FLYING) DISPLAY|\bDISPLAY FLYING|\bFLYPAST/,'Air display'],
+  [/\bAEROBATIC/,'Aerobatics'],[/\bSURVEY/,'Survey flying'],[/\bHIRTA\b|\bHIGH INTENSITY RADIO/,'Radio hazard (HIRTA)'],
+  [/\bGNSS\b|\bGPS\b|\bJAMMING\b/,'GNSS outage'],[/\bCRANE/,'Crane'],[/\bEXER\b|\bEXERCISE/,'Military exercise'],
+  [/\b(CTR|CTA|ATZ|TMA)\b/,'Airspace change']];
+function notamKind(n){
+  const e=String(n.e||'').toUpperCase();
+  for(const [re,label] of NOTAM_KINDS) if(re.test(e)) return label;
+  const c=String(n.q||'');
+  return c.startsWith('OB')?'Obstacle':c[0]==='R'?'Airspace restriction':c[0]==='A'?'Airspace change':c[0]==='G'?'GNSS outage':c[0]==='W'?'Warning':'Notice';
+}
+function notamHeights(n){
+  const nice=v=>String(v).trim().replace(/^(\d+)\s*FT\b/i,(m,ft)=>Number(ft).toLocaleString('en-GB')+' ft');
+  const said=!n.g&&String(n.e||'').match(/\b(\d{2,5}) ?FT (AMSL|AGL)\b/i); // e.g. a crane's height, given only in the text
+  const lo=n.f||(+n.lo===0?'SFC':'FL'+String(n.lo).padStart(3,'0'));
+  const hi=n.g||(said?`${said[1]}FT ${said[2].toUpperCase()}`:+n.hi>=999?'UNL':'FL'+String(n.hi).padStart(3,'0'));
+  return `${nice(lo)}–${nice(hi)}`;
+}
+const ukDate=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:'Europe/London'});
+const ukDay=ms=>new Date(ms).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/London'});
+const ukWhen=(ms,ref)=>ukDate(ms)===ukDate(ref)?hhmm(ms):`${ukDay(ms)} ${hhmm(ms)}`;
+// The period the page is briefing for: the rest of today, or all of tomorrow after sunset
+function briefWindow(now){
+  const wx=state.wx, day=wx&&wx.daily&&wx.daily.time[state.di||0];
+  if(!day) return [now, now+24*3600e3];
+  const d0=Date.parse(day+'T00:00:00Z')-((wx.utc_offset_seconds||0)*1000);
+  return [Math.max(now,d0), d0+24*3600e3];
+}
+function renderNotams(){
+  const box=$('notams'), up=$('ntupd'), sub=$('ntsub'), chip=$('ntc'), f=FIELDS[state.fieldIdx], d=state.notams, now=Date.now();
+  if(!d){ box.innerHTML=`<div class="pad sub">${esc(state.ntErr||'Loading NOTAMs…')}</div>`; sub.textContent=''; up.textContent='';
+    chip.textContent=state.ntErr?'NOTAMs: check':'NOTAMs…'; return; }
+  const [w0,w1]=briefWindow(now), here={lat:f[1],lng:f[2]};
+  const list=d.notams.map(n=>{
+    const nm=distKm(f[1],f[2],+n.lat,+n.lon)/1.852, r=+n.r||0, a=Date.parse(n.from), b=n.to?Date.parse(n.to):Infinity;
+    return {n,nm,r,edge:Math.max(0,nm-r),dir:compass(bearing(here,{lat:+n.lat,lng:+n.lon})),a,b};
+  }).filter(x=>isFinite(x.nm)&&isFinite(x.a)&&x.edge<=NOTAM_NM&&(x.r<25||x.nm<=x.r)&&x.b>=w0); // a big circle only if we're inside it
+  const valid=x=>x.a<=now&&now<=x.b;
+  // valid now, nearest first; then the rest of the day's, soonest first
+  const today=list.filter(x=>x.a<w1).sort((x,y)=>(valid(y)-valid(x))||(valid(x)?(x.edge-y.edge)||(x.nm-y.nm):(x.a-y.a)||(x.edge-y.edge)));
+  const later=list.filter(x=>x.a>=w1).sort((x,y)=>(x.a-y.a)||(x.edge-y.edge));
+  const dayName=state.tomorrow?'tomorrow':'today';
+  const row=x=>{
+    const n=x.n, sched=n.d?String(n.d):'';
+    const span=x.b===Infinity?`from ${ukWhen(x.a,now)}, permanent`:valid(x)?`until ${ukWhen(x.b,now)}`:`${ukWhen(x.a,now)} – ${ukWhen(x.b,x.a)}`;
+    const when=(sched?(sched.length>34?sched.slice(0,33)+'…':sched)+(/\d{4}/.test(sched)?' UTC':''):span)+(n.est?' (est.)':'');
+    return `<details class="nt"><summary><span class="ntk">${esc(notamKind(n))}<svg class="i chv"><use href="#i-chev"/></svg></span>`+
+      `<span class="ntd">${x.edge<0.5?'Over the site':`${Math.round(x.edge)} nm ${x.dir}`}</span>`+
+      `<span class="nth">${valid(x)&&!sched?'<span class="ntnow">Now</span>':''}${esc(notamHeights(n))} · ${esc(when)}</span></summary>`+
+      `<div class="ntb"><div class="nte">${esc(n.e)}</div>`+
+      `<div>Valid ${esc(x.b===Infinity?`from ${ukDay(x.a)} ${hhmm(x.a)}, permanent`:`${ukDay(x.a)} ${hhmm(x.a)} – ${ukDay(x.b)} ${hhmm(x.b)}`)} (UK time)${n.est?', end estimated':''}</div>`+
+      (sched?`<div>Schedule (UTC): ${esc(sched)}</div>`:'')+
+      `<div>${esc(n.id)}${n.a?' · '+esc(n.a):''} · centre ${Math.round(x.nm)} nm ${x.dir}, radius ${esc(x.r)} nm</div></div></details>`;
+  };
+  box.innerHTML=(today.length?today.map(row).join(''):`<div class="pad sub">No NOTAMs ${dayName} within ${NOTAM_NM} nm.</div>`)+
+    (later.length?`<details class="ntl"><summary>Later this week (${later.length})<svg class="i chv"><use href="#i-chev"/></svg></summary>${later.map(row).join('')}</details>`:'');
+  sub.textContent=`${today.length} for ${dayName} within ${NOTAM_NM} nm`+(later.length?`, ${later.length} later this week`:'');
+  const iss=Date.parse(d.issued||d.fetched), ageH=(now-iss)/3600e3, stale=!(ageH<2);
+  chip.textContent=stale?'NOTAMs: check':today.length?`${today.length} NOTAM${today.length===1?'':'s'} ${dayName}`:'No local NOTAMs';
+  up.className='foot'+(stale?' warn':'');
+  up.textContent=(isFinite(iss)?`From the NATS bulletin issued ${ukDay(iss)} ${hhmm(iss)}.`+(stale?` That's ${Math.round(ageH)} h ago, so newer NOTAMs may be missing.`:''):'')+
+    ' Not an official briefing: check NATS AIS before you fly.';
+}
+
 // "Updated 4 min ago" on the Flying conditions card
 function showAge(){
   if(!state.fetchedAt) return;
@@ -1036,7 +1146,7 @@ async function refreshWx(){
     if(FIELDS[state.fieldIdx]!==f) return;
     state.wx=wx; state.fetchedAt=Date.now();
     $('err').style.display='none';
-    buildPositions(); render(); showAge();
+    buildPositions(); render(); showAge(); renderNotams();
     $('elev').textContent=`Airfield elevation about ${r((wx.elevation||0)*3.281)} ft. The green runway number is the one most into wind.`;
   }catch(e){
     $('err').textContent='Could not load the forecast ('+e.message+'). It will retry automatically.';
@@ -1051,6 +1161,7 @@ async function selectField(idx){
   $('mapt').textContent=f[0];
   state.obs=null; state.obsErr=''; renderObs(); loadObs(); // reports from the new airfield's nearest stations
   renderFlights(); loadFlights();
+  renderNotams();
   map.setView([f[1],f[2]],15);
   $('upd').textContent='Loading…';
   const [rwys]=await Promise.all([loadRunways(f),refreshWx()]);
@@ -1078,7 +1189,7 @@ $('vs').addEventListener('input',()=>{
 $('slide').addEventListener('input',render);
 async function refreshAll(){
   const b=$('refresh'), t0=Date.now(); b.classList.add('spin');
-  await Promise.allSettled([refreshWx(),loadObs(),loadFlights()]);
+  await Promise.allSettled([refreshWx(),loadObs(),loadFlights(),loadNotams()]);
   setTimeout(()=>b.classList.remove('spin'),Math.max(0,700-(Date.now()-t0)));
 }
 $('refresh').addEventListener('click',refreshAll);
@@ -1100,9 +1211,11 @@ const jump=el=>{ const behavior=reduceMotion()?'auto':'smooth';
   if(el===secs[0]) window.scrollTo({top:0,behavior}); else el.scrollIntoView({behavior,block:'start'}); };
 tabs.forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); jump($(a.dataset.sec)); }));
 $('metchip').addEventListener('click',()=>jump($('obscard')));
+$('ntchip').addEventListener('click',()=>jump($('notamcard')));
 addEventListener('scroll',spy,{passive:true}); addEventListener('resize',spy);
 
 selectField(0);
+loadNotams();
 }
 </script>
 </body>
