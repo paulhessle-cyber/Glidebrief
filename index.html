@@ -242,7 +242,8 @@ input[type=range]:disabled{opacity:.5;cursor:default}
 .north{position:absolute;top:10px;right:10px;z-index:500;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
   color:#fff;font-size:14px;font-weight:700;line-height:1;text-align:center;pointer-events:none;
   background:rgba(12,24,40,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.35)}
-.windov{position:absolute;left:50%;top:50%;z-index:450;width:min(56%,300px);aspect-ratio:1/1;transform:translate(-50%,-50%);pointer-events:none}
+.windov{position:absolute;left:50%;top:50%;z-index:450;width:min(56%,300px);aspect-ratio:1/1;transform:translate(-50%,-50%);pointer-events:none;transition:opacity .25s}
+.mapbox.far .windov{opacity:0} /* zoomed out (NOTAMs): the arrow is for reading against the runways */
 .windov svg{width:100%;height:100%;overflow:visible}
 .windtxt{position:absolute;left:10px;bottom:10px;z-index:500;color:#fff;border-radius:12px;padding:5px 10px;font-size:15px;font-weight:600;line-height:1.25;
   white-space:nowrap;pointer-events:none;background:rgba(12,24,40,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
@@ -255,6 +256,28 @@ input[type=range]:disabled{opacity:.5;cursor:default}
 .leaflet-container{font-family:var(--font)}
 .leaflet-bar{border:0!important;border-radius:12px!important;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25)!important}
 .leaflet-bar a{background:rgba(255,255,255,.85)!important;color:#0d2538!important}
+.leaflet-popup-content{font:13.5px/1.4 var(--font);margin:10px 14px;color:#0d2538}
+.leaflet-popup-content b{font-size:14.5px}
+.leaflet-popup-content .pp{color:#56677a;font-size:12px}
+/* on/off switch */
+.tg{position:relative;margin-left:auto;flex:none;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mute);cursor:pointer}
+.tg input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.tg .knob{position:relative;width:48px;height:29px;border-radius:999px;background:rgba(110,122,138,.45);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);transition:background .2s}
+.tg .knob::after{content:"";position:absolute;top:2px;left:2px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .2s}
+.tg input:checked+.knob{background:#30b856}
+.tg input:checked+.knob::after{transform:translateX(19px)}
+.tg input:focus-visible+.knob{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.tg .knob,.tg .knob::after{transition:none}}
+.mini{flex:none;border:1px solid var(--innerb);background:var(--inner);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.ch .mini{margin-left:auto}
+.ntgo{margin-top:8px}
+.ntleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px;line-height:1.3;color:var(--mute)}
+.ntleg[hidden]{display:none}
+.ntleg span{display:inline-flex;align-items:center;gap:6px}
+.sw{flex:none;width:13px;height:13px;border-radius:3px;border:2px solid #f2701d;background:rgba(242,112,29,.28)}
+.sw.red{border-color:#e0313f;background:rgba(224,49,63,.28)}
+.sw.dot{border-radius:50%;border-color:#fff;background:#f2701d;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.sw.dash{border-style:dashed;background:none}
 .rw{font-size:15px;line-height:1.55;margin-top:12px}
 .rw .ok{color:var(--ok);font-weight:650}
 
@@ -359,7 +382,7 @@ input[type=range]:disabled{opacity:.5;cursor:default}
     </div>
 
     <div class="glass card sec" id="notamcard">
-      <div class="ch"><span class="ib"><svg class="i"><use href="#i-warn"/></svg></span><h2>Local NOTAMs</h2></div>
+      <div class="ch"><span class="ib"><svg class="i"><use href="#i-warn"/></svg></span><h2>Local NOTAMs</h2><button class="mini" id="ntshow" type="button">Show on map</button></div>
       <div class="sub" id="ntsub" style="margin:-4px 2px 10px"></div>
       <div class="panel" id="notams"><div class="pad sub">Loading NOTAMs…</div></div>
       <div class="foot" id="ntupd"></div>
@@ -402,8 +425,9 @@ input[type=range]:disabled{opacity:.5;cursor:default}
         <div><div class="ml">Runways</div><div class="mv" id="rwn">–</div><div class="ms" id="rwsurf"></div><div class="ms ok" id="rwbest"></div></div></div>
     </div>
 
-    <div class="glass card">
-      <div class="ch"><span class="ib"><svg class="i"><use href="#i-pin"/></svg></span><h2 id="mapt">Airfield</h2></div>
+    <div class="glass card sec" id="mapcard">
+      <div class="ch"><span class="ib"><svg class="i"><use href="#i-pin"/></svg></span><h2 id="mapt">Airfield</h2>
+        <label class="tg" for="ntmap">NOTAMs<input type="checkbox" id="ntmap" role="switch"><span class="knob" aria-hidden="true"></span></label></div>
       <div class="mapbox">
         <div id="map"></div>
         <div class="north">N<br>▲</div>
@@ -416,6 +440,7 @@ input[type=range]:disabled{opacity:.5;cursor:default}
         <div class="windtxt" id="windtxt">–</div>
       </div>
       <div class="rw" id="rw">–</div>
+      <div class="ntleg" id="ntleg" hidden><span><i class="sw red"></i>Danger, restricted</span><span><i class="sw"></i>Other NOTAMs</span><span><i class="sw dot"></i>Obstacle</span><span><i class="sw dash"></i>Approximate area</span><span>Tap a shape for details</span></div>
       <div class="foot" id="elev"></div>
     </div>
   </section>
@@ -427,10 +452,10 @@ input[type=range]:disabled{opacity:.5;cursor:default}
       <p>Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more.</p>
       <p>Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths (oktas). When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height.</p>
       <p>"Observed nearby" shows the latest METARs (real airport observations) from the nearest airports within 100 km, fetched live from VATSIM's METAR feed, with MET Norway and then the glidebrief repo's relay as backups. Tap a report to see it in full. Their cloud heights are above each reporting airport, not your airfield.</p>
-      <p>"Local NOTAMs" lists the UK NOTAMs whose area comes within 20 nm of the airfield, for the rest of today (or tomorrow, after sunset), with later ones this week underneath. They come from NATS's full UK pre-flight bulletin, its hourly contingency briefing file, via the glidebrief relay. Runway, lighting, navaid and frequency NOTAMs are left out, as are IFR-only ones and anything covering 100 nm or more. Times are UK time, except schedules, which are UTC as published. This is a convenience, not a briefing: check the NATS AIS briefing (or your usual briefing tool) before you fly.</p>
+      <p>"Local NOTAMs" lists the UK NOTAMs whose area comes within 20 nm of the airfield, for the rest of today (or tomorrow, after sunset), with later ones this week underneath. They come from NATS's full UK pre-flight bulletin, its hourly contingency briefing file, via the glidebrief relay. Runway, lighting, navaid and frequency NOTAMs are left out, as are IFR-only ones and anything covering 100 nm or more. Times are UK time, except schedules, which are UTC as published. Switch NOTAMs on above the airfield map to see their areas: they're drawn from the coordinates in each NOTAM's text, or approximately (dashed) from its centre and radius. This is a convenience, not a briefing: check the NATS AIS briefing (or your usual briefing tool) before you fly.</p>
       <p>"Flights today" comes live from the OGN FlightBook (with the relay's copy as a backup), so it only includes FLARM/OGN-tracked aircraft. Glider flights behind a tug count as aerotows and the rest as winch launches. Launch heights are measured at the top of each winch launch when the launch logger is running on the droplet. Until then, they're each flight's highest point.</p>
       <p>Imagery © Esri. Runways come from OpenStreetMap, stored with the app so the numbers show even when OpenStreetMap is busy.</p>
-      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v2.0</span></p>
+      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v2.1</span></p>
     </div>
   </section>
 </div>
@@ -585,6 +610,13 @@ function bearing(a,b){
 }
 function drawRunways(bestDes){
   rwyLayer.clearLayers();
+  const far=(map.getZoom?map.getZoom():18)<13;
+  document.querySelector('.mapbox').classList.toggle('far',far);
+  if(far){ // zoomed out to see NOTAMs: runway numbers would pile up, so mark the airfield
+    const f=FIELDS[state.fieldIdx];
+    L.circleMarker([f[1],f[2]],{radius:7,color:'#fff',weight:2.5,fillColor:'#1f6fe5',fillOpacity:1,interactive:false}).addTo(rwyLayer);
+    return;
+  }
   const placed=[]; // parallel hard and grass strips share numbers: label each end once
   for(const rw of state.rwys){
     L.polyline(rw.pts,{color:'#fff',weight:3,opacity:.55,dashArray:'8 6',interactive:false}).addTo(rwyLayer);
@@ -1096,10 +1128,10 @@ function briefWindow(now){
   const d0=Date.parse(day+'T00:00:00Z')-((wx.utc_offset_seconds||0)*1000);
   return [Math.max(now,d0), d0+24*3600e3];
 }
-function renderNotams(){
-  const box=$('notams'), up=$('ntupd'), sub=$('ntsub'), chip=$('ntc'), f=FIELDS[state.fieldIdx], d=state.notams, now=Date.now();
-  if(!d){ box.innerHTML=`<div class="pad sub">${esc(state.ntErr||'Loading NOTAMs…')}</div>`; sub.textContent=''; up.textContent='';
-    chip.textContent=state.ntErr?'NOTAMs: check':'NOTAMs…'; return; }
+// This airfield's NOTAMs: within NOTAM_NM, for the briefing day (today) and after it (later)
+function notamLists(){
+  const f=FIELDS[state.fieldIdx], d=state.notams, now=Date.now();
+  if(!d) return null;
   const [w0,w1]=briefWindow(now), here={lat:f[1],lng:f[2]};
   const list=d.notams.map(n=>{
     const nm=distKm(f[1],f[2],+n.lat,+n.lon)/1.852, r=+n.r||0, a=Date.parse(n.from), b=n.to?Date.parse(n.to):Infinity;
@@ -1109,18 +1141,29 @@ function renderNotams(){
   // valid now, nearest first; then the rest of the day's, soonest first
   const today=list.filter(x=>x.a<w1).sort((x,y)=>(valid(y)-valid(x))||(valid(x)?(x.edge-y.edge)||(x.nm-y.nm):(x.a-y.a)||(x.edge-y.edge)));
   const later=list.filter(x=>x.a>=w1).sort((x,y)=>(x.a-y.a)||(x.edge-y.edge));
-  const dayName=state.tomorrow?'tomorrow':'today';
+  return {list,today,later,valid,now,w1};
+}
+// "until 17:30", "SUN 0930-1730 UTC", "Fri 4 Dec 09:00 – 17:00"...
+function notamWhen(x,now){
+  const n=x.n, sched=n.d?String(n.d):'', valid=x.a<=now&&now<=x.b;
+  const span=x.b===Infinity?`from ${ukWhen(x.a,now)}, permanent`:valid?`until ${ukWhen(x.b,now)}`:`${ukWhen(x.a,now)} – ${ukWhen(x.b,x.a)}`;
+  return (sched?(sched.length>34?sched.slice(0,33)+'…':sched)+(/\d{4}/.test(sched)?' UTC':''):span)+(n.est?' (est.)':'');
+}
+function renderNotams(){
+  const box=$('notams'), up=$('ntupd'), sub=$('ntsub'), chip=$('ntc'), d=state.notams, ls=notamLists();
+  if(!ls){ box.innerHTML=`<div class="pad sub">${esc(state.ntErr||'Loading NOTAMs…')}</div>`; sub.textContent=''; up.textContent='';
+    chip.textContent=state.ntErr?'NOTAMs: check':'NOTAMs…'; drawNotamMap(); return; }
+  const {today,later,valid,now}=ls, dayName=state.tomorrow?'tomorrow':'today';
   const row=x=>{
-    const n=x.n, sched=n.d?String(n.d):'';
-    const span=x.b===Infinity?`from ${ukWhen(x.a,now)}, permanent`:valid(x)?`until ${ukWhen(x.b,now)}`:`${ukWhen(x.a,now)} – ${ukWhen(x.b,x.a)}`;
-    const when=(sched?(sched.length>34?sched.slice(0,33)+'…':sched)+(/\d{4}/.test(sched)?' UTC':''):span)+(n.est?' (est.)':'');
+    const n=x.n, sched=n.d?String(n.d):'', when=notamWhen(x,now);
     return `<details class="nt"><summary><span class="ntk">${esc(notamKind(n))}<svg class="i chv"><use href="#i-chev"/></svg></span>`+
       `<span class="ntd">${x.edge<0.5?'Over the site':`${Math.round(x.edge)} nm ${x.dir}`}</span>`+
       `<span class="nth">${valid(x)&&!sched?'<span class="ntnow">Now</span>':''}${esc(notamHeights(n))} · ${esc(when)}</span></summary>`+
       `<div class="ntb"><div class="nte">${esc(n.e)}</div>`+
       `<div>Valid ${esc(x.b===Infinity?`from ${ukDay(x.a)} ${hhmm(x.a)}, permanent`:`${ukDay(x.a)} ${hhmm(x.a)} – ${ukDay(x.b)} ${hhmm(x.b)}`)} (UK time)${n.est?', end estimated':''}</div>`+
       (sched?`<div>Schedule (UTC): ${esc(sched)}</div>`:'')+
-      `<div>${esc(n.id)}${n.a?' · '+esc(n.a):''} · centre ${Math.round(x.nm)} nm ${x.dir}, radius ${esc(x.r)} nm</div></div></details>`;
+      `<div>${esc(n.id)}${n.a?' · '+esc(n.a):''} · centre ${Math.round(x.nm)} nm ${x.dir}, radius ${esc(x.r)} nm</div>`+
+      `<button class="mini ntgo" type="button" data-id="${esc(n.id)}">Show on map</button></div></details>`;
   };
   box.innerHTML=(today.length?today.map(row).join(''):`<div class="pad sub">No NOTAMs ${dayName} within ${NOTAM_NM} nm.</div>`)+
     (later.length?`<details class="ntl"><summary>Later this week (${later.length})<svg class="i chv"><use href="#i-chev"/></svg></summary>${later.map(row).join('')}</details>`:'');
@@ -1130,6 +1173,66 @@ function renderNotams(){
   up.className='foot'+(stale?' warn':'');
   up.textContent=(isFinite(iss)?`From the NATS bulletin issued ${ukDay(iss)} ${hhmm(iss)}.`+(stale?` That's ${Math.round(ageH)} h ago, so newer NOTAMs may be missing.`:''):'')+
     ' Not an official briefing: check NATS AIS before you fly.';
+  drawNotamMap();
+}
+
+// ---------- NOTAMs on the map ----------
+const ntLayer=L.layerGroup(), ntShapes=new Map(); // NOTAM id -> {layers, bounds}
+let ntMap=store.get('gb.ntmap')==='1';
+const RED_KINDS=new Set(['Danger area','Restricted area','Prohibited area','Royal flight']);
+// Draw one NOTAM: the shapes its text gives, else its Q-line circle (dashed, as it's approximate)
+function addNotamShape(x,later){
+  const n=x.n; if(ntShapes.has(n.id)) return ntShapes.get(n.id);
+  const now=Date.now(), kind=notamKind(n), col=RED_KINDS.has(kind)||/^R[DRPT]/.test(n.q||'')?'#e0313f':'#f2701d';
+  const on=x.a<=now&&now<=x.b&&!n.d, dash=later?'6 6':null; // stronger while active (and not on a schedule); dashed if not until later
+  const geo=Array.isArray(n.geo)&&n.geo.length?n.geo:[{t:'c',c:[+n.lat,+n.lon],r:+n.r,approx:true}];
+  const pop=`<b>${esc(kind)}</b><br>${esc(notamHeights(n))}<br>${esc(notamWhen(x,now))}<br><span class="pp">${esc(n.id)} · ${x.edge<0.5?'over the site':`${Math.round(x.edge)} nm ${x.dir}`}</span>`;
+  const layers=[]; let bounds=null;
+  const ok=p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1]);
+  const put=(lyr,b)=>{ lyr.bindPopup(pop); lyr.addTo(ntLayer); layers.push(lyr); bounds=bounds?bounds.extend(b):b; };
+  for(const g of geo) try{
+    if(g.t==='p'&&Array.isArray(g.pts)&&g.pts.length>2&&g.pts.every(ok)){
+      put(L.polygon(g.pts,{color:col,weight:2,fillOpacity:on?.25:.12,dashArray:dash}),L.latLngBounds(g.pts));
+    } else if(g.t==='pt'&&ok(g.c)){
+      put(L.circleMarker(g.c,{radius:7,color:'#fff',weight:2,fillColor:col,fillOpacity:1}),L.latLng(g.c[0],g.c[1]).toBounds(1500));
+    } else if(ok(g.c)&&+g.r>0){
+      // a big area (we're inside it) is just an outline, so it doesn't tint the whole map or catch every tap
+      const b=L.latLng(g.c[0],g.c[1]).toBounds(Math.max(g.r*1852*2,1500));
+      put(L.circle(g.c,{radius:g.r*1852,color:col,weight:g.approx?1.5:2,dashArray:g.approx?'6 6':dash,fill:g.r<25,fillOpacity:on?.22:.1}),b);
+      // a small one would vanish when zoomed out: mark its centre too
+      if(g.r<0.6) put(L.circleMarker(g.c,{radius:5,color:col,weight:2,fillColor:col,fillOpacity:.35,dashArray:dash}),b);
+    }
+  }catch(e){} // one odd shape mustn't stop the rest
+  const rec={layers,bounds}; ntShapes.set(n.id,rec); return rec;
+}
+function drawNotamMap(){
+  if(!ntMap) return;
+  // a refresh redraws everything: keep open whichever NOTAM's details were open
+  let open=null; for(const [id,r] of ntShapes) if(r.layers.some(l=>l.isPopupOpen&&l.isPopupOpen())) open=id;
+  ntLayer.clearLayers(); ntShapes.clear();
+  const f=FIELDS[state.fieldIdx], ls=notamLists();
+  L.circle([f[1],f[2]],{radius:NOTAM_NM*1852,color:'#fff',weight:1.5,opacity:.7,dashArray:'2 7',fill:false,interactive:false}).addTo(ntLayer);
+  if(ls) ls.today.slice().reverse().forEach(x=>addNotamShape(x,false)); // nearest drawn last, on top
+  const r=open&&ntShapes.get(open); if(r&&r.layers[0]) r.layers[0].openPopup();
+}
+function fitAirfield(){
+  const f=FIELDS[state.fieldIdx];
+  if(state.rwys.length) map.fitBounds(L.latLngBounds(state.rwys.flatMap(x=>x.pts)),{padding:[40,40],maxZoom:16});
+  else map.setView([f[1],f[2]],15);
+}
+function fitNotamArea(){ const f=FIELDS[state.fieldIdx]; map.fitBounds(L.latLng(f[1],f[2]).toBounds(NOTAM_NM*1852*2)); }
+function setNotamMap(on,fit=true){
+  ntMap=on; store.set('gb.ntmap',on?'1':'0'); $('ntmap').checked=on; $('ntleg').hidden=!on;
+  if(on){ if(!map.hasLayer(ntLayer)) ntLayer.addTo(map); drawNotamMap(); if(fit) fitNotamArea(); }
+  else { map.removeLayer(ntLayer); if(fit) fitAirfield(); }
+}
+// "Show on map" on a NOTAM: switch NOTAMs on, scroll to the map, zoom to that NOTAM and open its details
+function showNotam(id){
+  const ls=notamLists(), x=ls&&ls.list.find(y=>y.n.id===id); if(!x) return;
+  setNotamMap(true,false);
+  const rec=addNotamShape(x,x.a>=ls.w1); // a later one is drawn dashed
+  jump($('mapcard'));
+  setTimeout(()=>{ if(rec.bounds) map.fitBounds(rec.bounds.pad(.6),{maxZoom:12.5}); if(rec.layers[0]) rec.layers[0].openPopup(); },reduceMotion()?0:450);
 }
 
 // "Updated 4 min ago" on the Flying conditions card
@@ -1162,15 +1265,12 @@ async function selectField(idx){
   state.obs=null; state.obsErr=''; renderObs(); loadObs(); // reports from the new airfield's nearest stations
   renderFlights(); loadFlights();
   renderNotams();
-  map.setView([f[1],f[2]],15);
+  if(ntMap) fitNotamArea(); else map.setView([f[1],f[2]],15);
   $('upd').textContent='Loading…';
   const [rwys]=await Promise.all([loadRunways(f),refreshWx()]);
   if(FIELDS[state.fieldIdx]!==f) return;
   state.rwys=rwys;
-  if(rwys.length){
-    const b=L.latLngBounds(rwys.flatMap(x=>x.pts));
-    map.fitBounds(b,{padding:[40,40],maxZoom:16});
-  }
+  if(!ntMap) fitAirfield();
   render();
 }
 
@@ -1212,6 +1312,10 @@ const jump=el=>{ const behavior=reduceMotion()?'auto':'smooth';
 tabs.forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); jump($(a.dataset.sec)); }));
 $('metchip').addEventListener('click',()=>jump($('obscard')));
 $('ntchip').addEventListener('click',()=>jump($('notamcard')));
+$('ntmap').addEventListener('change',e=>setNotamMap(e.target.checked));
+$('ntshow').addEventListener('click',()=>{ setNotamMap(true); jump($('mapcard')); });
+$('notams').addEventListener('click',e=>{ const b=e.target.closest('.ntgo'); if(b) showNotam(b.dataset.id); });
+$('ntmap').checked=ntMap; $('ntleg').hidden=!ntMap; if(ntMap) ntLayer.addTo(map);
 addEventListener('scroll',spy,{passive:true}); addEventListener('resize',spy);
 
 selectField(0);
