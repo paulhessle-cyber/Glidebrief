@@ -6,7 +6,12 @@ name: Glide Brief relay
 #   flights.json  - today's OGN FlightBook flight log for the airfields listed below
 #   launches.json - measured winch launch heights from the launch logger on the droplet
 #                   (droplet/launchlog.py), once the LAUNCHES_URL repo variable is set
-# GitHub can start scheduled runs a few minutes late when it's busy.
+#   notams.json   - UK NOTAMs near our airfields, from the NATS full UK PIB (tools/notams.py),
+#                   fetched at most every 25 minutes (NATS regenerates it hourly)
+# GitHub often starts scheduled runs late, or skips them: for this repo it has managed about
+# one a day. To run it reliably, trigger it from elsewhere (e.g. a cron job on the droplet)
+# through the GitHub API's workflow_dispatch; see the "Keeping the relay running" notes in
+# droplet/README.md.
 
 on:
   schedule:
@@ -34,6 +39,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Get the NOTAM script and the airfield list
+        uses: actions/checkout@v4
+        with:
+          path: repo
+          sparse-checkout: |
+            tools
+            index.html
+          sparse-checkout-cone-mode: false
+
       - name: Fetch UK METARs
         id: metar
         run: |
@@ -101,13 +115,35 @@ jobs:
             echo "::warning::Couldn't get launch heights from the droplet; keeping the last good file."
           fi
 
+      - name: Fetch NOTAMs (NATS full UK PIB)
+        id: notams
+        run: |
+          set -uo pipefail
+          base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data"
+          # NATS regenerates the PIB hourly, so fetch it at most every 25 minutes.
+          last=$(curl -fsS --max-time 20 "$base/notams.json" 2>/dev/null | jq -r '.fetched // empty' 2>/dev/null || true)
+          if [ -n "$last" ] && [ $(( $(date -u +%s) - $(date -u -d "$last" +%s) )) -lt 1500 ]; then
+            echo "NOTAMs were fetched at $last; not due yet."
+            exit 0
+          fi
+          if curl -fsS --compressed --retry 2 --retry-delay 15 --max-time 120 -A "$UA" \
+                "https://pibs.nats.co.uk/operational/pibs/PIB.xml" -o pib.xml \
+             && (cd repo && python3 tools/notams.py ../pib.xml) > notams.json \
+             && [ "$(jq '.notams | length' notams.json)" -gt 0 ]; then
+            echo "NOTAMs kept: $(jq '.notams | length' notams.json) (PIB issued $(jq -r .issued notams.json))"
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -f notams.json
+            echo "::warning::Couldn't get NOTAMs this time; keeping the last good file."
+          fi
+
       - name: Publish to the data branch
-        if: steps.metar.outputs.ok == 'true' || steps.flights.outputs.ok == 'true' || steps.launches.outputs.ok == 'true'
+        if: steps.metar.outputs.ok == 'true' || steps.flights.outputs.ok == 'true' || steps.launches.outputs.ok == 'true' || steps.notams.outputs.ok == 'true'
         run: |
           set -euo pipefail
           mkdir publish
           base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data"
-          for f in metar.json flights.json launches.json; do
+          for f in metar.json flights.json launches.json notams.json; do
             if [ -s "$f" ]; then
               cp "$f" publish/
             else
