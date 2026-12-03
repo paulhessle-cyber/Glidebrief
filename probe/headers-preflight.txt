@@ -1,0 +1,12 @@
+HTTP/2 200 
+date: Thu, 03 Dec 2026 22:02:00 GMT
+content-type: application/xml
+content-length: 0
+allow: GET,POST,OPTIONS,HEAD
+age: 0
+x-origin-cache: MISS
+accept-ranges: bytes
+cf-cache-status: DYNAMIC
+server: cloudflare
+cf-ray: a645da6a7e94679c-SJC
+
