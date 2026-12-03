@@ -10,6 +10,11 @@ GNSS notices and plain-language notices, from the surface up to FL200, that are 
 cover less than 100 nm, and come within 30 nm of one of the airfields in index.html.
 Dropped: runway, lighting, navaid, frequency and procedure NOTAMs, FIR-wide notices.
 
+Each NOTAM also gets "geo", the area its text describes, for drawing on the map:
+circles ("WI 1.61NM RADIUS OF 535647N 0010421W"), polygons ("BOUNDED BY 535536N 0005914W -
+535551N 0005806W - ...") and obstacle positions. NOTAMs whose text names an area without
+coordinates have no "geo", and the app draws their Q-line circle instead.
+
 Source: https://pibs.nats.co.uk/operational/pibs/PIB.xml, from NATS's contingency briefing
 page (updated hourly; "no declared xml schema" and may change with little notice).
 """
@@ -66,6 +71,79 @@ def when(s):
     return f"20{m[1]}-{m[2]}-{m[3]}T{m[4]}:{m[5]}Z", est
 
 
+# a position in NOTAM text: 535536N 0005914W, 5355N 00059W or 522433.85N 0003339.64E
+COORD = re.compile(r"(?<!\d)(\d{2})(\d{2})(\d{2}(?:\.\d+)?)?([NS]) ?(\d{3})(\d{2})(\d{2}(?:\.\d+)?)?([EW])\b")
+RADIUS = re.compile(r"\b(?:WI|WITHIN) (?:A )?(\d+(?:\.\d+)?) ?(NM|KM|M) (?:RADIUS )?(?:OF )?(?:PSN )?(?:CENTRED ON )?")
+NM_PER = {"NM": 1, "KM": 1 / 1.852, "M": 1 / 1852}
+
+
+def latlon(m):
+    lat = int(m[1]) + int(m[2]) / 60 + float(m[3] or 0) / 3600
+    lon = int(m[5]) + int(m[6]) / 60 + float(m[7] or 0) / 3600
+    return [round(lat if m[4] == "N" else -lat, 5), round(lon if m[8] == "E" else -lon, 5)]
+
+
+# "... THEN CLOCKWISE ARC OF A CIRCLE RADIUS 1.78NM CENTRED 522429N 0013037W TO 522613N 0013115W"
+ARC = re.compile(r"[ ,\-–]*(?:THEN |THENCE )?(ANTI-?CLOCKWISE|CLOCKWISE) (?:BY |ALONG )?(?:THE |AN )?ARC OF (?:A )?CIRCLE "
+                 r"(?:OF )?(?:RADIUS )?(?:OF )?[\d.]+ ?(?:NM|KM) (?:RADIUS )?CENTRED (?:ON )?")
+
+
+def arc(start, centre, end, clockwise):
+    """Points along an arc from start to end around centre (start excluded, end included)."""
+    k = math.cos(math.radians(centre[0]))
+    vec = lambda p: ((p[1] - centre[1]) * k, p[0] - centre[0])
+    (xs, ys), (xe, ye) = vec(start), vec(end)
+    r = (math.hypot(xs, ys) + math.hypot(xe, ye)) / 2
+    a0, a1 = math.atan2(ys, xs), math.atan2(ye, xe)
+    sweep = ((a0 - a1) if clockwise else (a1 - a0)) % (2 * math.pi) or 2 * math.pi
+    n = max(2, math.ceil(math.degrees(sweep) / 6))
+    sign = -1 if clockwise else 1
+    out = [[round(centre[0] + r * math.sin(a0 + sign * sweep * i / n), 5),
+            round(centre[1] + r * math.cos(a0 + sign * sweep * i / n) / k, 5)] for i in range(1, n)]
+    return out + [end]
+
+
+def geometry(e, code, centre, radius):
+    """The shapes a NOTAM's text describes: [{"t": "c", "c": [lat, lon], "r": nm} |
+    {"t": "p", "pts": [[lat, lon], ...]} | {"t": "pt", "c": [lat, lon]}]."""
+    t = re.sub(r"\s+", " ", e.upper())
+    shapes = []
+    for b in re.finditer(r"BOUNDED BY|LATERAL LIMITS", t):
+        m = COORD.search(t, b.end())
+        if not m or m.start() - b.end() > 40:
+            continue
+        pts, pos = [latlon(m)], m.end()
+        while True:  # points joined by " - ", and arcs between them
+            a = ARC.match(t, pos)
+            c = a and COORD.match(t, a.end())
+            to = c and re.compile(r" ?(?:TO )?").match(t, c.end())
+            e2 = to and COORD.match(t, to.end())
+            if e2:
+                pts += arc(pts[-1], latlon(c), latlon(e2), not a[1].startswith("ANTI"))
+                pos = e2.end()
+                continue
+            sep = re.compile(r"[ ,\-–]*").match(t, pos)
+            m = COORD.match(t, sep.end())
+            if not m or sep.end() == pos:
+                break
+            pts.append(latlon(m))
+            pos = m.end()
+        if len(pts) >= 3:
+            shapes.append({"t": "p", "pts": pts})
+    for m in RADIUS.finditer(t):
+        c = COORD.match(t, m.end())
+        if c:
+            shapes.append({"t": "c", "c": latlon(c), "r": round(float(m[1]) * NM_PER[m[2]], 2)})
+    if code.startswith("OB") and not any(s["t"] == "p" for s in shapes):
+        m = COORD.search(t)  # an obstacle (crane, mast, wires) is a point: its first position
+        shapes = [{"t": "pt", "c": latlon(m)}] if m else []
+    # a misread position would land far from the NOTAM's own circle: then trust the Q-line only
+    pts = [p for s in shapes for p in (s["pts"] if s["t"] == "p" else [s["c"]])]
+    if any(nm_between(tuple(p), centre) > radius + 15 for p in pts):
+        return []
+    return shapes
+
+
 def text(e, tag):
     return re.sub(r"[ \t]+", " ", (e.findtext(tag) or "")).strip()
 
@@ -112,6 +190,9 @@ def main():
                     item["perm"] = True
                 if est:
                     item["est"] = True
+                geo = geometry(item["e"], code, pos, radius)
+                if geo:
+                    item["geo"] = geo
                 for tag, key in (("ItemD", "d"), ("ItemF", "f"), ("ItemG", "g")):
                     if text(n, tag):
                         item[key] = text(n, tag)

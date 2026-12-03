@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/metar.yml']
+    paths: ['.github/workflows/metar.yml', 'tools/notams.py']
 
 permissions:
   contents: write
@@ -120,9 +120,10 @@ jobs:
         run: |
           set -uo pipefail
           base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data"
-          # NATS regenerates the PIB hourly, so fetch it at most every 25 minutes.
+          # NATS regenerates the PIB hourly, so fetch it at most every 25 minutes
+          # (but straight away when the workflow or tools/notams.py has just changed).
           last=$(curl -fsS --max-time 20 "$base/notams.json" 2>/dev/null | jq -r '.fetched // empty' 2>/dev/null || true)
-          if [ -n "$last" ] && [ $(( $(date -u +%s) - $(date -u -d "$last" +%s) )) -lt 1500 ]; then
+          if [ "$GITHUB_EVENT_NAME" != "push" ] && [ -n "$last" ] && [ $(( $(date -u +%s) - $(date -u -d "$last" +%s) )) -lt 1500 ]; then
             echo "NOTAMs were fetched at $last; not due yet."
             exit 0
           fi
