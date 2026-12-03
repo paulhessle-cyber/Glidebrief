@@ -1,18 +1,23 @@
 name: Probe data sources (temporary)
 on: push
+permissions:
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Check which sources a browser may read (CORS)
+      - uses: actions/checkout@v4
+      - name: Fetch the NATS full UK PIB and record its headers
         run: |
-          today=$(date -u +%F)
-          for u in "https://metar.vatsim.net/metar.php?id=EGNJ" "https://metar.vatsim.net/EGNJ" "https://metar.vatsim.net/metar.php?id=EGNJ,EGNM,EGXV" \
-                   "https://aviationweather.gov/api/data/metar?ids=EGNJ&format=json" "https://tgftp.nws.noaa.gov/data/observations/metar/stations/EGNJ.TXT" \
-                   "https://api.met.no/weatherapi/tafmetar/1.0/metar.txt?icao=EGNJ" "https://flightbook.glidernet.org/api/logbook/GB-0391/$today"; do
-            h=$(curl -s -m 25 -D - -o body.txt -H "Origin: https://paulhessle-cyber.github.io" -A "GlideBrief-probe/1.0 (github.com/paulhessle-cyber/Glidebrief)" "$u" || true)
-            st=$(echo "$h" | grep -i '^HTTP/' | tail -1 | tr -d '\r')
-            acao=$(echo "$h" | grep -i '^access-control-allow-origin' | tr -d '\r')
-            body=$(head -c 150 body.txt 2>/dev/null | tr '\n\r%' '   ')
-            echo "::notice::$u => $st | ${acao:-NO-ACAO} | $body"
-          done
+          mkdir -p probe
+          u="https://pibs.nats.co.uk/operational/pibs/PIB.xml"
+          curl -s -m 60 -D probe/headers.txt -o probe/PIB.xml -H "Origin: https://paulhessle-cyber.github.io" -A "GlideBrief-probe/1.0 (github.com/paulhessle-cyber/Glidebrief)" "$u" || true
+          curl -s -m 60 -o /dev/null -D probe/headers-gzip.txt -H "Accept-Encoding: gzip" -H "Origin: https://paulhessle-cyber.github.io" "$u" || true
+          curl -s -m 30 -X OPTIONS -D probe/headers-preflight.txt -o /dev/null -H "Origin: https://paulhessle-cyber.github.io" -H "Access-Control-Request-Method: GET" "$u" || true
+          ls -la probe; echo "::notice::$(grep -i '^HTTP/\|access-control\|content-type\|content-length\|content-encoding\|last-modified\|cache-control' probe/headers.txt | tr -d '\r' | tr '\n' ' ')"
+          echo "::notice::gzip: $(grep -i 'content-encoding\|content-length' probe/headers-gzip.txt | tr -d '\r' | tr '\n' ' ')"
+          echo "::notice::preflight: $(grep -i '^HTTP/\|access-control' probe/headers-preflight.txt | tr -d '\r' | tr '\n' ' ')"
+          gzip -9 -k probe/PIB.xml && rm probe/PIB.xml && ls -la probe
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add probe && git commit -q -m "Probe: NATS PIB sample" && git push origin HEAD:probe-cors
