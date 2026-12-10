@@ -160,6 +160,10 @@ input[type=range]:disabled{opacity:.5;cursor:default}
 .vsl input::-webkit-inner-spin-button,.vsl input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .kmh{font-size:13px;white-space:nowrap}
 .calc{margin-top:12px}
+.apmin{margin-top:6px;font-size:15px;line-height:1.35;color:var(--ink)}
+.apmin:empty{display:none}
+.apmin b{font-weight:800}
+.apmin span{color:var(--mute);font-size:13.5px}
 .warn{color:var(--warn);font-weight:600}
 .fine{font-size:12px;line-height:1.45;color:var(--mute);margin-top:8px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -380,6 +384,14 @@ input[type=range]:disabled{opacity:.5;cursor:default}
       </div>
     </div>
 
+    <div class="glass card duo">
+      <div class="m2"><span class="ib l"><svg class="i"><use href="#i-sunset"/></svg></span>
+        <div><div class="ml">Sunset</div><div class="mv" id="sun">–</div><div class="ms" id="sunr"></div></div></div>
+      <div class="vr"></div>
+      <div class="m2"><span class="ib l"><svg class="i"><use href="#i-runway"/></svg></span>
+        <div><div class="ml">Runways</div><div class="mv" id="rwn">–</div><div class="ms" id="rwsurf"></div><div class="ms ok" id="rwbest"></div></div></div>
+    </div>
+
     <div class="glass card">
       <div class="ch"><span class="ib"><svg class="i"><use href="#i-suncloud"/></svg></span><h2>Surface conditions</h2></div>
       <div class="tri">
@@ -391,7 +403,7 @@ input[type=range]:disabled{opacity:.5;cursor:default}
     </div>
 
     <div class="glass card appr fold shut" id="apcard">
-      <div class="ch"><h2 class="fh"><button type="button" aria-expanded="false" aria-controls="apbody"><span class="ib"><svg class="i"><use href="#i-gauge"/></svg></span><span class="ft">Minimum approach speed<span class="fs" id="apsum"></span></span><svg class="i fchev" aria-hidden="true"><use href="#i-chev"/></svg></button></h2></div>
+      <div class="ch"><h2 class="fh"><button type="button" aria-expanded="false" aria-controls="apbody"><span class="ib"><svg class="i"><use href="#i-gauge"/></svg></span><span class="ft">Target speed<span class="fs" id="apsum"></span></span><svg class="i fchev" aria-hidden="true"><use href="#i-chev"/></svg></button></h2></div>
       <div class="fb" id="apbody"><div class="fi">
       <div class="aprow">
         <div class="apv"><div class="ap" id="ap">—<small>kt</small></div><div class="sub kmh" id="apkmh"></div></div>
@@ -402,6 +414,7 @@ input[type=range]:disabled{opacity:.5;cursor:default}
         </div>
       </div>
       <div class="sub calc" id="apcalc"></div>
+      <div class="apmin" id="apmin"></div>
       <div class="sub warn" id="apgust"></div>
       <div class="fine">The stall speed is the published figure for the type. Use your flight manual's figure for your weight, and remember it rises two-up or with water. Your club's figures take priority.</div>
       </div></div>
@@ -445,14 +458,6 @@ input[type=range]:disabled{opacity:.5;cursor:default}
   </section>
 
   <section id="runways" class="sec" aria-label="Runways">
-    <div class="glass card duo">
-      <div class="m2"><span class="ib l"><svg class="i"><use href="#i-sunset"/></svg></span>
-        <div><div class="ml">Sunset</div><div class="mv" id="sun">–</div><div class="ms" id="sunr"></div></div></div>
-      <div class="vr"></div>
-      <div class="m2"><span class="ib l"><svg class="i"><use href="#i-runway"/></svg></span>
-        <div><div class="ml">Runways</div><div class="mv" id="rwn">–</div><div class="ms" id="rwsurf"></div><div class="ms ok" id="rwbest"></div></div></div>
-    </div>
-
     <div class="glass card sec" id="mapcard">
       <div class="ch"><span class="ib"><svg class="i"><use href="#i-pin"/></svg></span><h2 id="mapt">Airfield</h2>
         <label class="tg" for="ntmap">NOTAMs<input type="checkbox" id="ntmap" role="switch"><span class="knob" aria-hidden="true"></span></label></div>
@@ -477,13 +482,13 @@ input[type=range]:disabled{opacity:.5;cursor:default}
     <div class="glass card info">
       <div class="ch"><span class="ib"><svg class="i"><use href="#i-info"/></svg></span><h2>About this brief</h2></div>
       <p>Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10.</p>
-      <p>Minimum approach speed = 1.5 × stall speed + half the surface wind speed, rounded up. In gusty or turbulent conditions, add more.</p>
+      <p>Minimum approach speed = 1.5 × stall speed + half the surface wind speed. The target speed is 5 kt over that, rounded up to the next 5 kt. In gusty or turbulent conditions, add more.</p>
       <p>Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths (oktas). When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height.</p>
       <p>"Observed nearby" shows the latest METARs (real airport observations) from the nearest airports within 100 km, fetched live from VATSIM's METAR feed, with MET Norway and then the glidebrief repo's relay as backups. Tap a report to see it in full. Their cloud heights are above each reporting airport, not your airfield.</p>
       <p>"Local NOTAMs" lists the UK NOTAMs whose area comes within 20 nm of the airfield, for the rest of today (or tomorrow, after sunset), with later ones this week underneath. They come from NATS's full UK pre-flight bulletin, its hourly contingency briefing file, via the glidebrief relay. Runway, lighting, navaid and frequency NOTAMs are left out, as are IFR-only ones and anything covering 100 nm or more. Times are UK time, except schedules, which are UTC as published. Switch NOTAMs on above the airfield map to see their areas: they're drawn from the coordinates in each NOTAM's text, or approximately (dashed) from its centre and radius. This is a convenience, not a briefing: check the NATS AIS briefing (or your usual briefing tool) before you fly.</p>
       <p>"Flights today" comes live from the OGN FlightBook (with the relay's copy as a backup), so it only includes FLARM/OGN-tracked aircraft. Glider flights behind a tug count as aerotows and the rest as winch launches. Launch heights are measured at the top of each winch launch when the launch logger is running on the droplet. Until then, they're each flight's highest point.</p>
       <p>Imagery © Esri. Runways come from OpenStreetMap, stored with the app so the numbers show even when OpenStreetMap is busy.</p>
-      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v2.2</span></p>
+      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v2.3</span></p>
     </div>
   </section>
 </div>
@@ -754,21 +759,23 @@ const MNAME={ukmo_seamless:'Met Office',best_match:'other model'};
 const SKY={Clear:'Clear sky',Few:'Few clouds',Scattered:'Scattered cloud',Broken:'Broken cloud',Overcast:'Overcast'};
 const SKY_TO={Few:'few clouds',Scattered:'scattered cloud',Broken:'broken cloud',Overcast:'overcast'};
 const SKY_ICON={Clear:'#i-sun',Few:'#i-suncloud',Scattered:'#i-suncloud',Broken:'#i-cloud',Overcast:'#i-clouds'};
-// Minimum approach speed = 1.5 × stall speed + half the wind speed, rounded up to the next knot
+// Minimum approach speed = 1.5 × stall speed + half the wind speed.
+// Target speed = 5 kt over the minimum, rounded up to the next 5 kt.
 function renderApproach(src){
   const vs=parseFloat($('vs').value);
   if(!(vs>=15&&vs<=90)){
     $('ap').innerHTML='—<small>kt</small>'; $('apkmh').textContent=''; $('apsum').textContent='Choose a glider';
-    $('apcalc').textContent='Choose a glider or enter its stall speed in knots.'; $('apgust').textContent='';
+    $('apcalc').textContent='Choose a glider or enter its stall speed in knots.'; $('apmin').textContent=''; $('apgust').textContent='';
     return;
   }
-  const w=r(src.ws), a=Math.ceil(1.5*vs+w/2-1e-9);
-  const f1=x=>Number.isInteger(x)?String(x):x.toFixed(1);
+  const w=r(src.ws), min=Math.round((1.5*vs+w/2)*100)/100, a=Math.ceil((min+5)/5-1e-9)*5;
+  const f1=x=>Number.isInteger(x)?String(x):String(Math.round(x*10)/10);
   $('ap').innerHTML=`${a}<small>kt</small>`;
   const g=GLIDERS[+$('glider').value];
-  $('apsum').textContent=`${a} kt · `+(g&&g[1]===vs?g[0]:`stall ${f1(vs)} kt`);
+  $('apsum').textContent=`${a} kt · min ${f1(min)} kt · `+(g&&g[1]===vs?g[0]:`stall ${f1(vs)} kt`);
   $('apkmh').textContent=`${r(a*1.852)} km/h · ${r(a*1.151)} mph`;
   $('apcalc').textContent=`1.5 × ${f1(vs)} kt stall = ${f1(1.5*vs)}, + half the ${w} kt wind = ${f1(w/2)}`;
+  $('apmin').innerHTML=`Minimum approach speed <b>${f1(min)} kt</b><br><span>Target is 5 kt over that, rounded up to the next 5</span>`;
   const spread=r(src.wg)-w;
   $('apgust').textContent=spread>=10?`Gusting ${r(src.wg)} kt (${spread} kt over the mean). Add extra for the gusts and turbulence.`:'';
 }
