@@ -482,7 +482,7 @@ input[type=range]:disabled{opacity:.5;cursor:default}
     <div class="glass card info">
       <div class="ch"><span class="ib"><svg class="i"><use href="#i-info"/></svg></span><h2>About this brief</h2></div>
       <p>Forecast from <a href="https://open-meteo.com/">Open-Meteo</a>, using the Met Office model (UKV 2 km in the UK) with Open-Meteo's best-match model filling any gaps. The current surface wind updates every 15 minutes, and this page refetches every 10.</p>
-      <p>Minimum approach speed = 1.5 × stall speed + half the surface wind speed. The target speed is 5 kt over that, rounded up to the next knot. In gusty or turbulent conditions, add more.</p>
+      <p>Minimum approach speed = 1.5 × stall speed + half the surface wind speed. The target speed is 5 kt over that, rounded up to the next 5 kt. In gusty or turbulent conditions, add more.</p>
       <p>Cloud cover is the models' forecast, not an observation: it's the share of each model's grid square they expect to be covered by cloud below about 3 km, converted to eighths (oktas). When the Met Office and the other model disagree, you'll see a range. The cloud base is the cumulus estimate (temperature − dew point) × 400 ft. Gusts aloft aren't forecast directly, so they're estimated by adding the surface gust spread to the wind at each height.</p>
       <p>"Observed nearby" shows the latest METARs (real airport observations) from the nearest airports within 100 km, fetched live from VATSIM's METAR feed, with MET Norway and then the glidebrief repo's relay as backups. Tap a report to see it in full. Their cloud heights are above each reporting airport, not your airfield.</p>
       <p>"Local NOTAMs" lists the UK NOTAMs whose area comes within 20 nm of the airfield, for the rest of today (or tomorrow, after sunset), with later ones this week underneath. They come from NATS's full UK pre-flight bulletin, its hourly contingency briefing file, via the glidebrief relay. Runway, lighting, navaid and frequency NOTAMs are left out, as are IFR-only ones and anything covering 100 nm or more. Times are UK time, except schedules, which are UTC as published. Switch NOTAMs on above the airfield map to see their areas: they're drawn from the coordinates in each NOTAM's text, or approximately (dashed) from its centre and radius. This is a convenience, not a briefing: check the NATS AIS briefing (or your usual briefing tool) before you fly.</p>
@@ -760,7 +760,7 @@ const SKY={Clear:'Clear sky',Few:'Few clouds',Scattered:'Scattered cloud',Broken
 const SKY_TO={Few:'few clouds',Scattered:'scattered cloud',Broken:'broken cloud',Overcast:'overcast'};
 const SKY_ICON={Clear:'#i-sun',Few:'#i-suncloud',Scattered:'#i-suncloud',Broken:'#i-cloud',Overcast:'#i-clouds'};
 // Minimum approach speed = 1.5 × stall speed + half the wind speed.
-// Target speed = 5 kt over the minimum, rounded up to the next knot.
+// Target speed = 5 kt over the minimum, rounded up to the next 5 kt.
 function renderApproach(src){
   const vs=parseFloat($('vs').value);
   if(!(vs>=15&&vs<=90)){
@@ -768,14 +768,14 @@ function renderApproach(src){
     $('apcalc').textContent='Choose a glider or enter its stall speed in knots.'; $('apmin').textContent=''; $('apgust').textContent='';
     return;
   }
-  const w=r(src.ws), min=Math.round((1.5*vs+w/2)*100)/100, a=Math.ceil(min+5-1e-9);
+  const w=r(src.ws), min=Math.round((1.5*vs+w/2)*100)/100, a=Math.ceil((min+5)/5-1e-9)*5;
   const f1=x=>Number.isInteger(x)?String(x):String(Math.round(x*10)/10);
   $('ap').innerHTML=`${a}<small>kt</small>`;
   const g=GLIDERS[+$('glider').value];
   $('apsum').textContent=`${a} kt · min ${f1(min)} kt · `+(g&&g[1]===vs?g[0]:`stall ${f1(vs)} kt`);
   $('apkmh').textContent=`${r(a*1.852)} km/h · ${r(a*1.151)} mph`;
   $('apcalc').textContent=`1.5 × ${f1(vs)} kt stall = ${f1(1.5*vs)}, + half the ${w} kt wind = ${f1(w/2)}`;
-  $('apmin').innerHTML=`Minimum approach speed <b>${f1(min)} kt</b><br><span>Target is 5 kt over that, rounded up</span>`;
+  $('apmin').innerHTML=`Minimum approach speed <b>${f1(min)} kt</b><br><span>Target is 5 kt over that, rounded up to the next 5</span>`;
   const spread=r(src.wg)-w;
   $('apgust').textContent=spread>=10?`Gusting ${r(src.wg)} kt (${spread} kt over the mean). Add extra for the gusts and turbulence.`:'';
 }
