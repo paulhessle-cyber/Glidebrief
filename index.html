@@ -201,10 +201,17 @@ input[type=range]:disabled{opacity:.5;cursor:default}
 .raw{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;margin-top:5px}
 
 /* surface conditions */
-.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.tri .m{padding:0 9px}
-.tri .m:first-child{padding-left:2px}.tri .m:last-child{padding-right:0}
-.tri .m+.m{border-left:1px solid var(--line)}
+.quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.quad .m{padding:0 0 0 14px}
+.quad .m:nth-child(odd){padding:0 14px 0 2px;border-right:1px solid var(--line)}
+.quad .m:nth-child(n+3){margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+@media (min-width:700px){
+  .quad{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .quad .m,.quad .m:nth-child(odd){padding:0 10px;border-right:0}
+  .quad .m:first-child{padding-left:2px}
+  .quad .m+.m{border-left:1px solid var(--line)}
+  .quad .m:nth-child(n+3){margin-top:0;padding-top:0;border-top:0}
+}
 .ml{display:flex;align-items:center;gap:5px;min-height:30px;font-size:12px;line-height:1.15;font-weight:500;color:var(--mute)}
 .mv{font-size:24px;font-weight:750;line-height:1.1;margin-top:6px;white-space:nowrap;letter-spacing:-.4px}
 .mv small{font-size:15px;font-weight:600;margin-left:3px;letter-spacing:0}
@@ -224,10 +231,6 @@ input[type=range]:disabled{opacity:.5;cursor:default}
 .arr{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-left:3px}
 
 /* sunset | runways */
-.duo{display:flex;align-items:center;padding:14px 16px}
-.m2{flex:1 1 0;display:flex;align-items:center;gap:12px}
-.m2 .mv{font-size:26px;margin-top:1px}
-.m2 .ms.ok{color:var(--ok);font-weight:600}
 
 /* flights */
 .fl2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -384,20 +387,34 @@ input[type=range]:disabled{opacity:.5;cursor:default}
       </div>
     </div>
 
-    <div class="glass card duo">
-      <div class="m2"><span class="ib l"><svg class="i"><use href="#i-sunset"/></svg></span>
-        <div><div class="ml">Sunset</div><div class="mv" id="sun">–</div><div class="ms" id="sunr"></div></div></div>
-      <div class="vr"></div>
-      <div class="m2"><span class="ib l"><svg class="i"><use href="#i-runway"/></svg></span>
-        <div><div class="ml">Runways</div><div class="mv" id="rwn">–</div><div class="ms" id="rwsurf"></div><div class="ms ok" id="rwbest"></div></div></div>
+    <div class="glass card sec" id="mapcard">
+      <div class="ch"><span class="ib"><svg class="i"><use href="#i-pin"/></svg></span><h2 id="mapt">Airfield</h2>
+        <label class="tg" for="ntmap">NOTAMs<input type="checkbox" id="ntmap" role="switch"><span class="knob" aria-hidden="true"></span></label></div>
+      <div class="mapbox">
+        <div id="map"></div>
+        <div class="north">N<br>▲</div>
+        <div class="windov"><svg viewBox="-100 -100 200 200" aria-hidden="true">
+          <circle r="92" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 6"/>
+          <g id="arrow" style="transition:transform .6s ease">
+            <path d="M0,-78 L26,-30 L9,-34 L9,78 L-9,78 L-9,-34 L-26,-30 Z" fill="rgba(242,107,29,.55)" stroke="rgba(255,255,255,.9)" stroke-width="2.5" stroke-linejoin="round"/>
+          </g>
+        </svg></div>
+        <div class="windtxt" id="windtxt">–</div>
+      </div>
+      <div class="rw" id="rw">–</div>
+      <div class="ntleg" id="ntleg" hidden><span><i class="sw red"></i>Danger, restricted</span><span><i class="sw"></i>Other NOTAMs</span><span><i class="sw dot"></i>Obstacle</span><span><i class="sw dash"></i>Approximate area</span><span>Tap a shape for details</span></div>
+      <div class="foot" id="elev"></div>
     </div>
+  </section>
 
+  <section id="weather" class="sec" aria-label="Weather">
     <div class="glass card">
       <div class="ch"><span class="ib"><svg class="i"><use href="#i-suncloud"/></svg></span><h2>Surface conditions</h2></div>
-      <div class="tri">
+      <div class="quad">
         <div class="m"><div class="ml"><span class="ib s"><svg class="i"><use href="#i-therm"/></svg></span>Temperature</div><div class="mv deg" id="temp">–</div><div class="ms" id="dew"></div></div>
         <div class="m"><div class="ml"><span class="ib s"><svg class="i"><use href="#i-cloud"/></svg></span>Cloud cover</div><div class="mv" id="cc">–</div><div class="ms" id="ccs"></div></div>
         <div class="m"><div class="ml"><span class="ib s"><svg class="i"><use href="#i-layers"/></svg></span>Estimated cloud base</div><div class="mv" id="cb">–</div><div class="ms">Above airfield</div></div>
+        <div class="m"><div class="ml"><span class="ib s"><svg class="i"><use href="#i-sunset"/></svg></span>Sunset</div><div class="mv" id="sun">–</div><div class="ms" id="sunr"></div></div>
       </div>
       <div class="foot" id="sfn"></div>
     </div>
@@ -420,6 +437,19 @@ input[type=range]:disabled{opacity:.5;cursor:default}
       </div></div>
     </div>
 
+    <div class="glass card fold shut" id="alcard">
+      <div class="ch"><h2 class="fh"><button type="button" aria-expanded="false" aria-controls="albody"><span class="ib"><svg class="i"><use href="#i-wind"/></svg></span><span class="ft">Winds aloft<span class="fs" id="alsum"></span></span><svg class="i fchev" aria-hidden="true"><use href="#i-chev"/></svg></button></h2></div>
+      <div class="fb" id="albody"><div class="fi">
+      <div class="panel"><table class="aloft">
+        <thead><tr><th>Height</th><th>Wind</th><th>Gust est.</th></tr></thead>
+        <tbody id="aloft"></tbody>
+      </table></div>
+      <div class="foot">Heights are above the airfield. Gusts aloft aren't forecast, so they're estimated from the surface gust spread.</div>
+      </div></div>
+    </div>
+  </section>
+
+  <section id="reports" class="sec" aria-label="Reports">
     <div class="glass card sec fold shut" id="obscard">
       <div class="ch"><h2 class="fh"><button type="button" aria-expanded="false" aria-controls="obsbody"><span class="ib"><svg class="i"><use href="#i-cloud"/></svg></span><span class="ft">Observed nearby · METAR<span class="fs" id="obssum"></span></span><svg class="i fchev" aria-hidden="true"><use href="#i-chev"/></svg></button></h2></div>
       <div class="fb" id="obsbody"><div class="fi">
@@ -444,40 +474,6 @@ input[type=range]:disabled{opacity:.5;cursor:default}
     </div>
   </section>
 
-  <section id="winds" class="sec" aria-label="Wind">
-    <div class="glass card fold shut" id="alcard">
-      <div class="ch"><h2 class="fh"><button type="button" aria-expanded="false" aria-controls="albody"><span class="ib"><svg class="i"><use href="#i-wind"/></svg></span><span class="ft">Winds aloft<span class="fs" id="alsum"></span></span><svg class="i fchev" aria-hidden="true"><use href="#i-chev"/></svg></button></h2></div>
-      <div class="fb" id="albody"><div class="fi">
-      <div class="panel"><table class="aloft">
-        <thead><tr><th>Height</th><th>Wind</th><th>Gust est.</th></tr></thead>
-        <tbody id="aloft"></tbody>
-      </table></div>
-      <div class="foot">Heights are above the airfield. Gusts aloft aren't forecast, so they're estimated from the surface gust spread.</div>
-      </div></div>
-    </div>
-  </section>
-
-  <section id="runways" class="sec" aria-label="Runways">
-    <div class="glass card sec" id="mapcard">
-      <div class="ch"><span class="ib"><svg class="i"><use href="#i-pin"/></svg></span><h2 id="mapt">Airfield</h2>
-        <label class="tg" for="ntmap">NOTAMs<input type="checkbox" id="ntmap" role="switch"><span class="knob" aria-hidden="true"></span></label></div>
-      <div class="mapbox">
-        <div id="map"></div>
-        <div class="north">N<br>▲</div>
-        <div class="windov"><svg viewBox="-100 -100 200 200" aria-hidden="true">
-          <circle r="92" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-dasharray="4 6"/>
-          <g id="arrow" style="transition:transform .6s ease">
-            <path d="M0,-78 L26,-30 L9,-34 L9,78 L-9,78 L-9,-34 L-26,-30 Z" fill="rgba(242,107,29,.55)" stroke="rgba(255,255,255,.9)" stroke-width="2.5" stroke-linejoin="round"/>
-          </g>
-        </svg></div>
-        <div class="windtxt" id="windtxt">–</div>
-      </div>
-      <div class="rw" id="rw">–</div>
-      <div class="ntleg" id="ntleg" hidden><span><i class="sw red"></i>Danger, restricted</span><span><i class="sw"></i>Other NOTAMs</span><span><i class="sw dot"></i>Obstacle</span><span><i class="sw dash"></i>Approximate area</span><span>Tap a shape for details</span></div>
-      <div class="foot" id="elev"></div>
-    </div>
-  </section>
-
   <section id="info" class="sec" aria-label="Info">
     <div class="glass card info">
       <div class="ch"><span class="ib"><svg class="i"><use href="#i-info"/></svg></span><h2>About this brief</h2></div>
@@ -488,15 +484,15 @@ input[type=range]:disabled{opacity:.5;cursor:default}
       <p>"Local NOTAMs" lists the UK NOTAMs whose area comes within 20 nm of the airfield, for the rest of today (or tomorrow, after sunset), with later ones this week underneath. They come from NATS's full UK pre-flight bulletin, its hourly contingency briefing file, via the glidebrief relay. Runway, lighting, navaid and frequency NOTAMs are left out, as are IFR-only ones and anything covering 100 nm or more. Times are UK time, except schedules, which are UTC as published. Switch NOTAMs on above the airfield map to see their areas: they're drawn from the coordinates in each NOTAM's text, or approximately (dashed) from its centre and radius. This is a convenience, not a briefing: check the NATS AIS briefing (or your usual briefing tool) before you fly.</p>
       <p>"Flights today" comes live from the OGN FlightBook (with the relay's copy as a backup), so it only includes FLARM/OGN-tracked aircraft. Glider flights behind a tug count as aerotows and the rest as winch launches. Launch heights are measured at the top of each winch launch when the launch logger is running on the droplet. Until then, they're each flight's highest point.</p>
       <p>Imagery © Esri. Runways come from OpenStreetMap, stored with the app so the numbers show even when OpenStreetMap is busy.</p>
-      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v2.3</span></p>
+      <p>Use this for planning only. Your own observation and the club's briefing come first. <span class="ver">Glide Brief v2.4</span></p>
     </div>
   </section>
 </div>
 
 <nav class="tabs glass" aria-label="Sections">
   <a href="#brief" data-sec="brief" class="on" aria-current="true"><svg class="i"><use href="#i-home"/></svg><span>Brief</span></a>
-  <a href="#winds" data-sec="winds"><svg class="i"><use href="#i-wind"/></svg><span>Wind</span></a>
-  <a href="#runways" data-sec="runways"><svg class="i"><use href="#i-runway"/></svg><span>Runways</span></a>
+  <a href="#weather" data-sec="weather"><svg class="i"><use href="#i-suncloud"/></svg><span>Weather</span></a>
+  <a href="#reports" data-sec="reports"><svg class="i"><use href="#i-ant"/></svg><span>Reports</span></a>
   <a href="#info" data-sec="info"><svg class="i"><use href="#i-info"/></svg><span>Info</span></a>
 </nav>
 
@@ -665,9 +661,6 @@ function drawRunways(bestDes){
     }
   }
 }
-// OSM runway surface tag to a word for the runway card
-const surfWord=s=>{ s=String(s||'').toLowerCase().trim(); if(!s) return '';
-  if(/grass/.test(s)) return 'grass'; if(/asphalt|concrete|paved|tarmac|bitumen/.test(s)) return 'hard'; return s.replace(/_/g,' '); };
 
 // ---------- Weather ----------
 async function loadWx(f){
@@ -879,16 +872,8 @@ function render(){
     $('rw').innerHTML=rows.filter(x=>x.head>-0.5).slice(0,3).map((x,k)=>
       `<div class="${k===0?'ok':''}">${esc(x.des)}: head ${r(Math.max(0,x.head))} kt, cross ${r(Math.abs(x.cross))} kt ${x.cross>0.5?'from R':x.cross<-0.5?'from L':''}</div>`).join('')
       ||'Wind is calm';
-    // the Sunset | Runways card: the runway most into wind, and what it's made of
-    const pairOf=rw=>rw.ends.map(e=>e.des).sort((a,b)=>(parseInt(a,10)||0)-(parseInt(b,10)||0)).join(' / ');
-    const rw=state.rwys.find(x=>x.ends.some(e=>e.des===best.des)), pair=pairOf(rw);
-    const surf=[...new Set(state.rwys.filter(x=>pairOf(x)===pair).map(x=>surfWord(x.surface)).filter(Boolean))].join(' & ');
-    $('rwn').textContent=pair;
-    $('rwsurf').textContent=surf?surf[0].toUpperCase()+surf.slice(1):'';
-    $('rwbest').textContent=ws===0?'Wind calm':`Into wind: ${best.des}`;
   } else {
     $('rw').textContent='No runway data mapped for this site';
-    $('rwn').textContent='–'; $('rwsurf').textContent='Not mapped'; $('rwbest').textContent='';
   }
   drawRunways(best&&best.des);
 }
@@ -1373,7 +1358,7 @@ for(const card of document.querySelectorAll('.fold')){
   if(openFolds.has(card.id)){ card.classList.remove('shut'); b.setAttribute('aria-expanded','true'); }
 }
 const jump=el=>{ const behavior=reduceMotion()?'auto':'smooth';
-  const fold=el.matches('.fold')?el:el.querySelector(':scope>.fold:first-child'); if(fold) setFold(fold,true); // a chip or tab opens what it jumps to
+  if(el.matches('.fold')) setFold(el,true); // a chip opens the card it jumps to
   if(el===secs[0]) window.scrollTo({top:0,behavior}); else el.scrollIntoView({behavior,block:'start'}); };
 tabs.forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); jump($(a.dataset.sec)); }));
 $('metchip').addEventListener('click',()=>jump($('obscard')));
